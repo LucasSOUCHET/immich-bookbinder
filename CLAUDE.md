@@ -12,9 +12,11 @@ do not re-open them. The roadmap is in `README.md`; each remaining milestone has
 `docs/milestones/`. **Start every milestone by reading `docs/milestones/README.md` and the
 milestone's own file.**
 
-## Commands (Windows, PowerShell or Git Bash)
+## Commands (Linux)
 
-`pnpm` is NOT on PATH here. Always prefix with `corepack`:
+`pnpm` is NOT on PATH here, and Node 26 no longer ships corepack: it is installed per user with
+`npm i -g --prefix ~/.local corepack` (so `~/.local/bin` must be on PATH; set
+`COREPACK_ENABLE_DOWNLOAD_PROMPT=0` to skip its prompt). Always prefix with `corepack`:
 
 ```sh
 corepack pnpm install                       # pnpm 12; native builds are decided in pnpm-workspace.yaml
@@ -37,6 +39,8 @@ Root scripts call `corepack pnpm` internally so they work without pnpm on PATH.
 ## Running the app locally
 
 - `apps/server/.env` (gitignored) holds `SECRET_KEY`, `ADMIN_PASSWORD=devpassword`, `DATA_DIR=<repo>/.devdata`.
+- This machine's Docker has no buildx, so `docker build` of `docker/Dockerfile` (BuildKit cache mounts)
+  fails locally; CI builds the image.
 - Preferred flow: build the web app, then start `server` from `.claude/launch.json` (it serves
   `apps/web/dist`, no Vite proxy needed), then start `fake-immich`, then in Settings point the
   Immich URL at `http://127.0.0.1:<fake port>` with any 10+ character key. Log in with `devpassword`.
