@@ -366,6 +366,24 @@ describe('buildSelection', () => {
     expect(r.summary.picked + r.summary.alternates + r.summary.rejected).toBe(15);
   });
 
+  it('picks only captioned photos when captionedOnly is on, unless kept by hand', () => {
+    const captioned = new Set(['p0', 'p2', 'p4']);
+    const withCaptions = inputs.map((i) => ({
+      ...i,
+      asset: { ...i.asset, ...(captioned.has(i.asset.id) ? { description: 'Am See' } : i.asset.id === 'p6' ? { description: '  ' } : {}), ...(i.asset.id === 'p1' ? { isFavorite: true } : {}) },
+      ...(i.asset.id === 'p3' ? { decision: 'user-in' as const } : {}),
+    }));
+    const r = buildSelection(withCaptions, { rules: { ...rules, captionedOnly: true }, targetPhotos: 10 });
+    const picked = r.candidates.filter((c) => c.decision === 'auto-in' || c.decision === 'user-in').map((c) => c.assetId);
+    expect(picked.sort()).toEqual(['p0', 'p2', 'p3', 'p4']);
+    const byId = new Map(r.candidates.map((c) => [c.assetId, c]));
+    expect(byId.get('p1')!.reasons.some((x) => x.kind === 'no-caption')).toBe(true);
+    expect(byId.get('p6')!.reasons.some((x) => x.kind === 'no-caption')).toBe(true);
+    expect(byId.get('p0')!.reasons.some((x) => x.kind === 'no-caption')).toBe(false);
+    const off = buildSelection(withCaptions, { rules, targetPhotos: 10 });
+    expect(off.candidates.some((c) => c.reasons.some((x) => x.kind === 'no-caption'))).toBe(false);
+  });
+
   it('keeps user decisions and lets a user-in alternate win its burst', () => {
     const withUser = inputs.map((i) => (i.asset.id === 'burst-3' ? { ...i, decision: 'user-in' as const } : i.asset.id === 'p9' ? { ...i, decision: 'user-out' as const } : i));
     const r = buildSelection(withUser, { rules, targetPhotos: 6 });

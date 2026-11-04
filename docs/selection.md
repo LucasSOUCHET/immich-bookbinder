@@ -88,9 +88,9 @@ Target count = about 2.8 photos per body page (48 pages -> 129 without chapters,
 3. the chapter guarantee above;
 4. a guarantee that every featured person appears at least once, swapping out the weakest plain pick if needed.
 
-Burst losers and blurry photos are never picked automatically; photos you removed (`user-out`) never are either.
+Burst losers and blurry photos are never picked automatically, and with "Captioned photos only" (`captionedOnly`, off by default) neither is any photo without an Immich description, favourites included. That fits albums whose captions are the curation, such as a family feed where a photo is shared by writing its caption. Keeping such a photo by hand still puts it in; photos you removed (`user-out`) never are either.
 
-Every candidate carries reasons (`Reason.kind`): `top-score`, `favorite`, `best-of-burst`, `featured-person`, `chapter`, `user-in`, `user-out`, `duplicate`, `blurry`, `variety`, `below-cut`, `no-analysis`. The review page shows them under "Why it is in / out", with a large preview of the selected photo (click it or press the enlarge button; Esc closes) and a **Reset my picks (n)** button in the header that sends every manual keep/remove back to the automatic decision (`POST /api/books/:id/selection/reset-decisions`).
+Every candidate carries reasons (`Reason.kind`): `top-score`, `favorite`, `best-of-burst`, `featured-person`, `chapter`, `user-in`, `user-out`, `duplicate`, `blurry`, `variety`, `below-cut`, `no-analysis`, `no-caption`. The review page shows them under "Why it is in / out", with a large preview of the selected photo (click it or press the enlarge button; Esc closes) and a **Reset my picks (n)** button in the header that sends every manual keep/remove back to the automatic decision (`POST /api/books/:id/selection/reset-decisions`).
 
 ## Presets, weights and people
 

@@ -87,6 +87,8 @@ export const SelectionRules = z.object({
   includeFavoritesAlways: z.boolean().default(true),
   collapseNearDuplicates: z.boolean().default(true),
   skipBlurry: z.boolean().default(true),
+  /** Only photos with an Immich description (caption) can be picked; the rest stay out unless kept by hand. */
+  captionedOnly: z.boolean().default(false),
   spreadAcrossDays: z.boolean().default(true),
   includeVideoStills: z.boolean().default(false),
   targetPages: z.number().int().positive().default(48),
@@ -322,6 +324,8 @@ export const ReasonKind = z.enum([
   'chapter',
   'below-cut',
   'no-analysis',
+  /** No Immich description while `captionedOnly` is on. */
+  'no-caption',
   /** Claude picked (or was overruled on) the best frame of a burst (M7). */
   'ai',
 ]);

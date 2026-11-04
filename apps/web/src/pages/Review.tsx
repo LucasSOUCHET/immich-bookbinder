@@ -26,11 +26,12 @@ const WEIGHTS: Array<{ key: keyof ScoringWeights; name: string; hint: string }> 
   { key: 'variety', name: 'Variety', hint: 'Spread across days, hours and places' },
 ];
 
-const RULES: Array<{ key: 'collapseNearDuplicates' | 'skipBlurry' | 'spreadAcrossDays' | 'includeFavoritesAlways'; name: string }> = [
+const RULES: Array<{ key: 'collapseNearDuplicates' | 'skipBlurry' | 'spreadAcrossDays' | 'includeFavoritesAlways' | 'captionedOnly'; name: string }> = [
   { key: 'collapseNearDuplicates', name: 'Collapse near-duplicates' },
   { key: 'skipBlurry', name: 'Skip blurry' },
   { key: 'spreadAcrossDays', name: 'Spread across days' },
   { key: 'includeFavoritesAlways', name: 'Favourites always in' },
+  { key: 'captionedOnly', name: 'Captioned photos only' },
 ];
 
 const PHASE_LABELS: Record<SelectionRun['phase'], string> = {
@@ -55,6 +56,7 @@ const REASON_ICONS: Record<Reason['kind'], IconName> = {
   chapter: 'chapter',
   'below-cut': 'minus',
   'no-analysis': 'alert',
+  'no-caption': 'minus',
   ai: 'sparkles',
 };
 
