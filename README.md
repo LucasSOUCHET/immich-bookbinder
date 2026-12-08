@@ -1,8 +1,7 @@
 # immich-bookbinder
 
-
 > **Fork.** This is a maintained fork of [kcb064/immich-bookbinder](https://github.com/kcb064/immich-bookbinder) (idle since 2026-09). It merges [tvonessen](https://github.com/tvonessen/immich-bookbinder)'s work (German localisation, similarity, editor page reordering, Lulu spine table), the dependency updates from [gymnae](https://github.com/gymnae/immich-bookbinder) (plus their "captioned photos only" rule), the Immich 3.4.2 client spec, and adds year-in-review books ([R1 spec](docs/milestones/retrospective.md)). Image: `ghcr.io/lucassouchet/immich-bookbinder`. Fixes useful upstream are offered back as pull requests.
-Turn an [Immich](https://immich.app) library into printed photo books. immich-bookbinder runs next to your Immich server, picks the photos worth printing, lays them out on real page templates, renders print-ready PDFs with Chromium, publishes a web viewer you can share, and orders hardcover copies through the Lulu Print API. One container, one language (TypeScript), no cloud services except the printer you choose.
+> Turn an [Immich](https://immich.app) library into printed photo books. immich-bookbinder runs next to your Immich server, picks the photos worth printing, lays them out on real page templates, renders print-ready PDFs with Chromium, publishes a web viewer you can share, and orders hardcover copies through the Lulu Print API. One container, one language (TypeScript), no cloud services except the printer you choose.
 
 > **Status: usable (M7 done, M8 in progress: German localization, smarter similarity, template customization).** You can connect Immich; start a book from an album, a detected trip (dates plus places), chosen people, a saved pet or a smart search; have every photo scored and de-duplicated; review why each one is in or out (and overrule it), with chapters by place and a per-person filter; get a chronological automatic layout with chapter opener spreads, face-aware crops and a wrap-around cover; tweak it in the editor (swap, remove, reorder, captions, chapter titles, templates) or design any page and the cover by hand (drag, resize and rotate photos, adjust each photo's crop by moving and zooming the picture inside its box, add text boxes, snap to trim, safety and other slots, nudge with the keyboard, undo/redo) while the automatic layout keeps its hands off those pages; check print readiness (page count, resolution, safety, cover, spine); download proof, 300 ppi print and cover PDFs (the cover sized by Lulu's own dimensions when connected); share the book through a public link (optional expiry, password and PDF download) that shows it as spreads without exposing Immich; and order hardcover copies from Lulu (several books in one parcel if you like): the app publishes the PDFs for Lulu to fetch, runs Lulu's file validation, quotes the live price with shipping options, creates the print job (sandbox or production) and follows it to shipped with tracking links, by polling or through Lulu's webhook, while payment stays on lulu.com. Every book ends on a colophon page with a QR code to its share link; chapter openers can carry an offline map of the chapter's photos; three themes with per-book paper, ink/caption/accent colours, caption and frame tweaks, an adjustable page count and a spine background (photo, solid or semi-transparent) on the cover; German or English for the UI and, independently, for the printed book (chapter titles, date ranges, captions, colophon); ntfy, Gotify or webhook notifications when renders finish, orders move or a selection fails; and, if you bring an Anthropic API key, Claude writes captions, chapter titles and a foreword and picks the best frame of each burst from thumbnails only (see [docs/ai.md](docs/ai.md)).
 
@@ -31,18 +30,18 @@ Full instructions, Cloudflare Tunnel and Access notes, backups and updates: [doc
 
 ## Roadmap
 
-| Milestone | Scope | Status |
-|---|---|---|
-| D0 design | App UI and book template canvases; decisions in `docs/design.md` | done |
-| M0 scaffold | pnpm workspace, Fastify + Vite, SQLite via drizzle, admin login, Immich connection test, Dockerfile, compose, CI, first GHCR image | done |
-| M1 album to PDF | Album source, chronological auto-pagination on the template library, page editor (swap, remove, reorder, template, caption, undo), Chromium proof and print PDFs | done |
-| M2 selection engine | Scoring (sharpness, exposure, aesthetic proxy, people), near-duplicate collapse, diversity picking, explainable in/out review page, alternates, weight presets | done |
-| M3 trips, places, people | Chapters from Immich place metadata (city/region/country) with geo clustering as fallback, trip suggestions from date + place gaps, per-chapter highlight budgets so a 3,600-photo trip still fits the page target, chapter openers (place, dates), person filters, face-aware crops | done |
-| M4 print-ready + viewer | Vendor presets, bleed/trim/spine, cover PDF, 300 ppi checks, public token viewer ([spec](docs/milestones/M4.md)) | done |
-| M5 Lulu ordering | Sandbox flow end to end, cost quote, public PDF URLs, order tracking ([spec](docs/milestones/M5.md)) | done |
-| M6 designer | Free-form slots, text boxes, snapping, undo/redo, keyboard navigation, cover designer ([spec](docs/milestones/M6.md)) | done |
-| M7 optional AI + polish | Claude captions/titles/best-of-burst (opt-in, bring your own key, thumbnails only), pet as smart query, themes, map pages, QR colophon, notifications, plus the items earlier milestones deferred: tray drag-and-drop, multi-selection, rotation snapping, cover safety check, Lulu webhooks, order import, several books per order, auto preview on share ([spec](docs/milestones/M7.md)) | done |
-| R1 year in review (fork) | "2026 in review" books: key and secondary people, trips as chapters, home time by season or month, trip landscapes, editable titles, dates and inclusion that survive re-runs ([spec](docs/milestones/retrospective.md), [how it works](docs/selection.md#year-in-review-r1)) | done |
+| Milestone                | Scope                                                                                                                                                                                                                                                                                                                                                                                      | Status |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| D0 design                | App UI and book template canvases; decisions in `docs/design.md`                                                                                                                                                                                                                                                                                                                           | done   |
+| M0 scaffold              | pnpm workspace, Fastify + Vite, SQLite via drizzle, admin login, Immich connection test, Dockerfile, compose, CI, first GHCR image                                                                                                                                                                                                                                                         | done   |
+| M1 album to PDF          | Album source, chronological auto-pagination on the template library, page editor (swap, remove, reorder, template, caption, undo), Chromium proof and print PDFs                                                                                                                                                                                                                           | done   |
+| M2 selection engine      | Scoring (sharpness, exposure, aesthetic proxy, people), near-duplicate collapse, diversity picking, explainable in/out review page, alternates, weight presets                                                                                                                                                                                                                             | done   |
+| M3 trips, places, people | Chapters from Immich place metadata (city/region/country) with geo clustering as fallback, trip suggestions from date + place gaps, per-chapter highlight budgets so a 3,600-photo trip still fits the page target, chapter openers (place, dates), person filters, face-aware crops                                                                                                       | done   |
+| M4 print-ready + viewer  | Vendor presets, bleed/trim/spine, cover PDF, 300 ppi checks, public token viewer ([spec](docs/milestones/M4.md))                                                                                                                                                                                                                                                                           | done   |
+| M5 Lulu ordering         | Sandbox flow end to end, cost quote, public PDF URLs, order tracking ([spec](docs/milestones/M5.md))                                                                                                                                                                                                                                                                                       | done   |
+| M6 designer              | Free-form slots, text boxes, snapping, undo/redo, keyboard navigation, cover designer ([spec](docs/milestones/M6.md))                                                                                                                                                                                                                                                                      | done   |
+| M7 optional AI + polish  | Claude captions/titles/best-of-burst (opt-in, bring your own key, thumbnails only), pet as smart query, themes, map pages, QR colophon, notifications, plus the items earlier milestones deferred: tray drag-and-drop, multi-selection, rotation snapping, cover safety check, Lulu webhooks, order import, several books per order, auto preview on share ([spec](docs/milestones/M7.md)) | done   |
+| R1 year in review (fork) | "2026 in review" books: key and secondary people, trips as chapters, home time by season or month, trip landscapes, editable titles, dates and inclusion that survive re-runs ([spec](docs/milestones/retrospective.md), [how it works](docs/selection.md#year-in-review-r1))                                                                                                              | done   |
 
 ## Design
 
@@ -87,18 +86,18 @@ Then point Settings at `http://127.0.0.1:2283` with any API key of ten or more c
 
 Server environment variables (all read at startup):
 
-| Variable | Purpose |
-|---|---|
-| `PORT`, `HOST` | Listen address (image default `3080`, `0.0.0.0`) |
-| `DATA_DIR` | SQLite, caches, renders, exports (image default `/data`) |
-| `SECRET_KEY` | Encrypts stored credentials and signs sessions; `openssl rand -hex 32` |
-| `ADMIN_PASSWORD` or `ADMIN_PASSWORD_HASH` | Admin login; plain text or argon2 PHC string |
-| `PUBLIC_URL` | External HTTPS base URL for share links, the colophon QR code, notification links, Lulu PDF downloads and Lulu's webhook |
-| `TRUST_CF_ACCESS` | `true` to accept Cloudflare Access identity headers as admin login |
-| `TRUST_PROXY` | Whose `X-Forwarded-For` to believe for per-IP rate limits: `true` (default), `false`, or proxy IPs/CIDRs |
-| `LOG_LEVEL` | pino level, default `info` |
-| `WEB_DIST` | Built web UI directory (image default `/app/web`) |
-| `LULU_BASE_URL`, `AI_BASE_URL` | Development only: point the Lulu client / the Anthropic SDK at the fakes in `apps/server/src/test/` |
+| Variable                                  | Purpose                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `PORT`, `HOST`                            | Listen address (image default `3080`, `0.0.0.0`)                                                                         |
+| `DATA_DIR`                                | SQLite, caches, renders, exports (image default `/data`)                                                                 |
+| `SECRET_KEY`                              | Encrypts stored credentials and signs sessions; `openssl rand -hex 32`                                                   |
+| `ADMIN_PASSWORD` or `ADMIN_PASSWORD_HASH` | Admin login; plain text or argon2 PHC string                                                                             |
+| `PUBLIC_URL`                              | External HTTPS base URL for share links, the colophon QR code, notification links, Lulu PDF downloads and Lulu's webhook |
+| `TRUST_CF_ACCESS`                         | `true` to accept Cloudflare Access identity headers as admin login                                                       |
+| `TRUST_PROXY`                             | Whose `X-Forwarded-For` to believe for per-IP rate limits: `true` (default), `false`, or proxy IPs/CIDRs                 |
+| `LOG_LEVEL`                               | pino level, default `info`                                                                                               |
+| `WEB_DIST`                                | Built web UI directory (image default `/app/web`)                                                                        |
+| `LULU_BASE_URL`, `AI_BASE_URL`            | Development only: point the Lulu client / the Anthropic SDK at the fakes in `apps/server/src/test/`                      |
 
 Build the image locally with `docker build -f docker/Dockerfile -t immich-bookbinder .`.
 

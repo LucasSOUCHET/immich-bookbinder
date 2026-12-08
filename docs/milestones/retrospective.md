@@ -8,6 +8,7 @@ key people are always in it and the secondary people fill it out. Trips become c
 edited, and an edit survives later re-runs.
 
 Read `CLAUDE.md` first. Prerequisites in the fork:
+
 - the tvonessen locale work (`packages/shared/src/locale.ts`) is merged, with a `fr` locale added;
 - the Immich spec is on 3.4.x.
 
@@ -28,6 +29,7 @@ Read `CLAUDE.md` first. Prerequisites in the fork:
 
   `fetchGeoPoints` reads the timeline buckets with coordinates: one call per month, so a year
   costs about 12 requests.
+
 - **Chapters:** `planChapters` in `packages/shared/src/chapters.ts`. It is pure and shared by the
   picker, the paginator and the review page:
   - modes are `auto | places | days | none`;
@@ -48,13 +50,13 @@ Read `CLAUDE.md` first. Prerequisites in the fork:
 ```ts
 z.object({
   kind: z.literal('retrospective'),
-  takenAfter: z.iso.datetime(),        // wizard default: Jan 1 of the chosen year, local midnight
-  takenBefore: z.iso.datetime(),       // wizard default: Dec 31, 23:59:59
+  takenAfter: z.iso.datetime(), // wizard default: Jan 1 of the chosen year, local midnight
+  takenBefore: z.iso.datetime(), // wizard default: Dec 31, 23:59:59
   keyPersonIds: z.array(Id).min(1),
   secondaryPersonIds: z.array(Id).default([]),
   /** Also take photos with no recognised person, but only on trip days (landscapes, food, signs). */
   tripScenery: z.boolean().default(true),
-})
+});
 ```
 
 ### Rules
@@ -87,6 +89,7 @@ New `BookRetrospective` state, persisted with the book:
 ```
 
 Why persist instead of recomputing inside `planChapters`:
+
 - trips have to be known **before** gathering, to decide which person-less photos are trip
   scenery;
 - detection needs every geotagged photo of the period, not only the gathered ones;
@@ -104,7 +107,7 @@ input.
    whose dates overlap an edited trip keeps the user's `title`, `subtitle` and `included`; the
    dates and places are refreshed.
 3. **People.** For each key and each secondary person: `searchMetadataAll({ personIds: [id],
-   takenAfter, takenBefore })`, then union the results.
+takenAfter, takenBefore })`, then union the results.
 4. **Trip scenery** (`tripScenery`):
    - query `searchMetadataAll({ takenAfter, takenBefore })` and keep the photos with **no
      recognised person** whose local day falls inside an included trip;
@@ -120,13 +123,13 @@ Immich permissions: nothing new. `timeline.read` and `asset.read` are already re
 
 `peopleScore` gains a secondary tier:
 
-| Photo shows | Base |
-|---|---|
-| a key person (`featuredPersonIds`) | 0.9 (unchanged) |
-| a secondary person (`secondaryPersonIds`), no key person | **0.82** |
-| other named people only | 0.75 (unchanged; only reachable outside retrospective books) |
-| unnamed faces | 0.6 |
-| no face (trip scenery) | 0.45 |
+| Photo shows                                              | Base                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------ |
+| a key person (`featuredPersonIds`)                       | 0.9 (unchanged)                                              |
+| a secondary person (`secondaryPersonIds`), no key person | **0.82**                                                     |
+| other named people only                                  | 0.75 (unchanged; only reachable outside retrospective books) |
+| unnamed faces                                            | 0.6                                                          |
+| no face (trip scenery)                                   | 0.45                                                         |
 
 - Key people keep the "appears at least once" guarantee; secondary people get no guarantee.
 - The `people-first` preset is the default for retrospective books.
@@ -144,6 +147,7 @@ Immich permissions: nothing new. `timeline.read` and `asset.read` are already re
 
    A home chapter is a **maximal chronological run** of home photos in one season, so the book
    stays strictly chronological.
+
 3. **Short home runs.** A home run below `max(3 photos, 3 % of the book)` merges into the
    preceding chapter (the "back home" tail of a trip), or into the following one at the start of
    the book.
@@ -158,15 +162,15 @@ Immich permissions: nothing new. `timeline.read` and `asset.read` are already re
 
 ### Titles (`fr` locale; `en` equivalents in parentheses)
 
-| Chapter | Title | Subtitle |
-|---|---|---|
-| trip, 1 place | `Voyage à {place}` (Trip to {place}) | date range, plus the country when it is not the home country |
-| trip, 2–3 places | `{A}, {B} et {C}` | same |
-| trip, more places | `{A}, {B} et {n} autres étapes` | same |
-| trip, country-level places only | `{country}` | same, without the country |
-| home, season | `Printemps`, `Été`, `Automne`, `Hiver`, `Fin d'année` (December) | date range |
-| home, month | `Janvier` … `Décembre` | — |
-| book (cover) | `Rétrospective {year}` (`{year} in review`); `{start} – {end}` when the period is not one calendar year | names of the key people |
+| Chapter                         | Title                                                                                                   | Subtitle                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| trip, 1 place                   | `Voyage à {place}` (Trip to {place})                                                                    | date range, plus the country when it is not the home country |
+| trip, 2–3 places                | `{A}, {B} et {C}`                                                                                       | same                                                         |
+| trip, more places               | `{A}, {B} et {n} autres étapes`                                                                         | same                                                         |
+| trip, country-level places only | `{country}`                                                                                             | same, without the country                                    |
+| home, season                    | `Printemps`, `Été`, `Automne`, `Hiver`, `Fin d'année` (December)                                        | date range                                                   |
+| home, month                     | `Janvier` … `Décembre`                                                                                  | —                                                            |
+| book (cover)                    | `Rétrospective {year}` (`{year} in review`); `{start} – {end}` when the period is not one calendar year | names of the key people                                      |
 
 - French prepositions for countries (en/au/aux) are deliberately avoided; the user can edit the
   title.
@@ -183,6 +187,7 @@ Immich permissions: nothing new. `timeline.read` and `asset.read` are already re
   - the photo counts (picked / total).
 
   Changing a trip re-runs the picker from cached analysis, like the existing rule toggles.
+
 - **In the editor,** typing over an opener title writes back to the same state (the trip or
   `homeTitles`), so a later re-layout keeps it.
 - **Home:** the panel shows the detected home ("Maison : Rouen, 212 jours"). The user can pick
