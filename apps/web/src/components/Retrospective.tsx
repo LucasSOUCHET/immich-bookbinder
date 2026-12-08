@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   renameHomeChapter,
   renameTrip,
+  setEventChapters,
   setHome,
   setHomeGrouping,
   setTripDates,
@@ -202,6 +203,8 @@ export function RetroChapters({
   const folded = new Map<string, { host: string; reason: 'small' | 'cap' }>();
   for (const ch of chapters) for (const f of ch.folded ?? []) folded.set(f.tripId, { host: ch.title, reason: f.reason });
   const homes = chapters.filter((c) => c.kind === 'home');
+  const events = chapters.filter((c) => c.kind === 'event');
+  const eventsOn = retrospective.eventChapters !== false;
   const apply = (edit: () => BookRetrospective, refetch: boolean) => {
     try {
       const next = edit();
@@ -281,6 +284,26 @@ export function RetroChapters({
           <GroupingSwitch value={retrospective.homeGrouping} onChange={(g) => apply(() => setHomeGrouping(retrospective, g), false)} />
         </div>
         {homes.map((c) => (
+          <input
+            key={`${c.id}:${c.title}`}
+            className="input"
+            aria-label={`Title of ${c.title}`}
+            defaultValue={c.title}
+            onBlur={(e) => {
+              const v = e.currentTarget.value.trim();
+              if (v !== c.title) apply(() => renameHomeChapter(retrospective, c.id, v), false);
+            }}
+          />
+        ))}
+      </div>
+      <div className="stack" style={{ gap: 8 }} role="group" aria-label="Events">
+        <div className="label">Events at home</div>
+        <label className="row" style={{ gap: 8 }}>
+          <input type="checkbox" checked={eventsOn} onChange={(e) => apply(() => setEventChapters(retrospective, e.target.checked), false)} />
+          <span>Own chapters for birthdays, Christmas and busy days</span>
+        </label>
+        {eventsOn && events.length === 0 ? <div className="muted small">No birthday, Christmas or busy day found at home.</div> : null}
+        {events.map((c) => (
           <input
             key={`${c.id}:${c.title}`}
             className="input"

@@ -9,7 +9,7 @@ export interface PickItem {
   /** City or other place label used for the (weak) place-spread penalty when there are no chapters. */
   place?: string | undefined;
   /** Chapter of the book's plan; chapters get highlight budgets like days do. */
-  chapter?: { id: string; title: string; kind?: 'trip' | 'home' | undefined } | undefined;
+  chapter?: { id: string; title: string; kind?: 'trip' | 'home' | 'event' | undefined } | undefined;
   isFavorite: boolean;
   personIds: readonly string[];
   /** False for burst losers and blurry photos: they are never picked automatically. */

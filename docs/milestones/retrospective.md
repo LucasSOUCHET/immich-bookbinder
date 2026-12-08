@@ -221,12 +221,15 @@ A new `SOURCES` entry, **"Rétrospective"**:
 - No AI is required. The optional M7 Claude titles may later propose chapter titles; a user edit
   always wins.
 
+## Events inside home time
+
+Added after the first release: birthdays of key people (Immich person birth dates), Christmas
+(December 24–26) and busy days (three times the median home day) get their own chapter from three
+photos. Trips win over events, and events fold first under the chapter cap. Details:
+[selection.md](../selection.md#year-in-review-r1).
+
 ## Out of scope (later)
 
-- **Events inside home time:**
-  - birthdays (Immich person birth dates);
-  - Christmas;
-  - "busy days" detected by photo density, as their own chapters.
 - Several homes (a holiday house), and moving house mid-year.
 - Per-person yearbooks ("Alex 2026") with key people only and no secondary people. This is
   already possible with this model and needs no extra code.

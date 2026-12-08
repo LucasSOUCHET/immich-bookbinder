@@ -20,6 +20,8 @@ import sharp from 'sharp';
 export interface FakePerson {
   id: string;
   name: string;
+  /** YYYY-MM-DD, as Immich stores it. */
+  birthDate?: string;
 }
 
 export interface FakeAsset {
@@ -57,6 +59,8 @@ export interface FakeImmichOptions {
   photos?: number;
   /** Home photos outside any album (default: half the trip photos). */
   homePhotos?: number;
+  /** Photos of Sam's birthday party at home on Jan 11, 2026 (default 0): a year-in-review event. */
+  partyPhotos?: number;
   /** Long edge of the "original" files (default 1800 to keep tests quick). */
   originalLongEdge?: number;
   /** Require this API key (default: accept any key of 10+ characters). */
@@ -104,7 +108,8 @@ export const FAKE_PLACES: Record<string, FakePlace> = {
 const CITIES = ['Lisbon', 'Sintra', 'Porto', 'Pinhão'];
 export const FAKE_PEOPLE: FakePerson[] = [
   { id: 'person-kevin', name: 'Kevin' },
-  { id: 'person-sam', name: 'Sam' },
+  // Sam's birthday falls on a home day with Sam in the photos (year-in-review birthday chapters).
+  { id: 'person-sam', name: 'Sam', birthDate: '1994-01-11' },
 ];
 
 /** A spot a few hundred metres to a few km from the town centre, deterministic per index. */
@@ -186,6 +191,31 @@ export function makeHomeAssets(startIndex: number, n: number, longEdge = 1800): 
   return out;
 }
 
+/** Sam's birthday party at home (Austin), Jan 11, 2026, from 15:00: one photo every 5 minutes. */
+export function makePartyAssets(startIndex: number, n: number, longEdge = 1800): FakeAsset[] {
+  const place = FAKE_PLACES['Austin']!;
+  return Array.from({ length: n }, (_, k) => {
+    const i = startIndex + k;
+    const [rw, rh] = SHAPES[(i * 7) % SHAPES.length]!;
+    const scale = longEdge / Math.max(rw, rh);
+    return {
+      id: `asset-${String(i).padStart(4, '0')}`,
+      fileName: `IMG_${4000 + i}.JPG`,
+      width: Math.round(rw * scale),
+      height: Math.round(rh * scale),
+      takenAt: new Date(Date.UTC(2026, 0, 11, 15, k * 5)).toISOString(),
+      city: place.city,
+      state: place.state,
+      country: place.country,
+      ...near(place, i),
+      isFavorite: false,
+      albumIds: [],
+      hue: (i * 29) % 360,
+      people: k % 3 === 0 ? [FAKE_PEOPLE[1]!, FAKE_PEOPLE[0]!] : [FAKE_PEOPLE[1]!],
+    };
+  });
+}
+
 function hsl(h: number, s: number, l: number): string {
   return `hsl(${h} ${s}% ${l}%)`;
 }
@@ -257,7 +287,7 @@ export async function renderFakeJpeg(a: FakeAsset, longEdge: number, quality = 8
 }
 
 function personDto(p: FakePerson) {
-  return { id: p.id, name: p.name, birthDate: null, thumbnailPath: '', isHidden: false, isFavorite: false, updatedAt: '2026-01-01T00:00:00.000Z', color: null };
+  return { id: p.id, name: p.name, birthDate: p.birthDate ?? null, thumbnailPath: '', isHidden: false, isFavorite: false, updatedAt: '2026-01-01T00:00:00.000Z', color: null };
 }
 
 function assetDto(a: FakeAsset) {
@@ -351,7 +381,8 @@ export async function startFakeImmich(opts: FakeImmichOptions = {}): Promise<Fak
   const longEdge = opts.originalLongEdge ?? 1800;
   const tripCount = opts.photos ?? 40;
   const trip = makeFakeAssets(tripCount, longEdge);
-  const assets = [...trip, ...makeHomeAssets(tripCount, opts.homePhotos ?? Math.ceil(tripCount / 2), longEdge)];
+  const home = makeHomeAssets(tripCount, opts.homePhotos ?? Math.ceil(tripCount / 2), longEdge);
+  const assets = [...trip, ...home, ...makePartyAssets(tripCount + home.length, opts.partyPhotos ?? 0, longEdge)];
   const albums = [
     { id: 'album-trip', name: 'Portugal 2026' },
     { id: 'album-best', name: 'Best of Portugal' },
@@ -547,14 +578,14 @@ export async function startFakeImmich(opts: FakeImmichOptions = {}): Promise<Fak
   return { url, app, assets, albums, people: FAKE_PEOPLE, requests, close: () => app.close() };
 }
 
-// Run directly: node/tsx src/test/fake-immich.ts [--port N] [--photos N] [--home N] [--edge N]; PORT in the environment also sets the port.
+// Run directly: node/tsx src/test/fake-immich.ts [--port N] [--photos N] [--home N] [--party N] [--edge N]; PORT in the environment also sets the port.
 if (process.argv[1] && /fake-immich\.[tj]s$/.test(process.argv[1])) {
   const arg = (name: string, fallback: number): number => {
     const i = process.argv.indexOf(`--${name}`);
     return i > 0 ? Number(process.argv[i + 1]) : fallback;
   };
   const photos = arg('photos', 80);
-  startFakeImmich({ port: arg('port', Number(process.env['PORT']) || 2283), photos, homePhotos: arg('home', Math.ceil(photos / 2)), originalLongEdge: arg('edge', 2400), logger: true })
+  startFakeImmich({ port: arg('port', Number(process.env['PORT']) || 2283), photos, homePhotos: arg('home', Math.ceil(photos / 2)), partyPhotos: arg('party', 0), originalLongEdge: arg('edge', 2400), logger: true })
     .then((s) => console.log(`fake Immich listening at ${s.url} with ${s.assets.length} photos in ${s.albums.length} albums`))
     .catch((err) => {
       console.error(err);

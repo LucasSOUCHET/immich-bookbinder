@@ -33,6 +33,7 @@ export const selectionRoutes: FastifyPluginAsync = async (app) => {
       title: c.title,
       subtitle: c.subtitle,
       ...(c.kind ? { kind: c.kind } : {}),
+      ...(c.event ? { event: c.event } : {}),
       ...(c.tripId ? { tripId: c.tripId } : {}),
       ...(c.titleSource ? { titleSource: c.titleSource } : {}),
       ...(c.folded ? { folded: c.folded } : {}),

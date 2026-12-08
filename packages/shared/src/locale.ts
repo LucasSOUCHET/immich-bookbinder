@@ -176,6 +176,22 @@ export function tripTitleIn(locale: Locale, places: readonly string[], countryOn
   return joinNamesIn(locale, [places[0]!, places[1]!, tail]);
 }
 
+/** R1 Christmas chapter title. */
+export function christmasTitleIn(locale: Locale): string {
+  return locale === 'fr' ? 'Noël' : locale === 'de' ? 'Weihnachten' : 'Christmas';
+}
+
+/** R1 birthday chapter title: "Anniversaire d’Alex et de Sam" / "Alex & Sam’s birthday" / "Geburtstag von Alex und Sam". */
+export function birthdayTitleIn(locale: Locale, names: readonly string[]): string {
+  if (locale === 'fr') {
+    const parts = names.map((n) => (/^[aeiouyhàâäéèêëîïôöûüœ]/i.test(n) ? `d’${n}` : `de ${n}`));
+    const joined = parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`;
+    return `Anniversaire ${joined}`;
+  }
+  if (locale === 'de') return `Geburtstag von ${joinNamesIn(locale, names)}`;
+  return `${joinNamesIn(locale, names)}’s birthday`;
+}
+
 /** Cover title of a year-in-review book: "Rétrospective 2026" / "2026 in review" / "Rückblick 2026". */
 export function retrospectiveTitleIn(locale: Locale, year: number): string {
   return locale === 'fr' ? `Rétrospective ${year}` : locale === 'de' ? `Rückblick ${year}` : `${year} in review`;

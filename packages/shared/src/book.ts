@@ -62,6 +62,15 @@ export type RetroHome = z.infer<typeof RetroHome>;
 export const RetroHomeOption = RetroHome.omit({ source: true });
 export type RetroHomeOption = z.infer<typeof RetroHomeOption>;
 
+/** R1: a key person's birthday (month and day from Immich), for birthday chapters. */
+export const RetroBirthday = z.object({
+  personId: Id,
+  name: z.string().min(1),
+  /** MM-DD. */
+  day: z.string().regex(/^\d{2}-\d{2}$/),
+});
+export type RetroBirthday = z.infer<typeof RetroBirthday>;
+
 /**
  * R1 per-book state of a year-in-review book. Persisted rather than recomputed because trips are
  * needed before gathering (trip scenery), detection needs every geotagged photo of the period, and
@@ -73,8 +82,12 @@ export const BookRetrospective = z.object({
   homeOptions: z.array(RetroHomeOption).optional(),
   homeGrouping: HomeGrouping.default('season'),
   trips: z.array(RetroTrip).default([]),
-  /** User titles of home chapters, keyed by chapter id. */
+  /** User titles of home and event chapters, keyed by chapter id. */
   homeTitles: z.record(z.string(), z.string()).default({}),
+  /** Key people's birthdays; refreshed by every gather. */
+  birthdays: z.array(RetroBirthday).optional(),
+  /** Birthdays, Christmas and busy days at home get their own chapter (default on). */
+  eventChapters: z.boolean().optional(),
 });
 export type BookRetrospective = z.infer<typeof BookRetrospective>;
 
@@ -475,8 +488,10 @@ export const ChapterSummary = z.object({
   subtitle: z.string(),
   total: z.number().int().nonnegative(),
   picked: z.number().int().nonnegative(),
-  /** R1: a trip or a run of home time (year-in-review books only). */
-  kind: z.enum(['trip', 'home']).optional(),
+  /** R1: a trip, a run of home time or an event at home (year-in-review books only). */
+  kind: z.enum(['trip', 'home', 'event']).optional(),
+  /** R1: what an event chapter celebrates. */
+  event: z.enum(['birthday', 'christmas', 'busy']).optional(),
   tripId: z.string().optional(),
   titleSource: ValueSource.optional(),
   /** R1: trips folded into this chapter, and why. */

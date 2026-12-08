@@ -128,4 +128,14 @@ describe('gatherAssets retrospective source (R1)', () => {
     expect(again.retrospective!.trips.some((t) => t.start === '2026-05-12')).toBe(false);
     expect(again.retrospective!.homeOptions?.[0]?.label).toBe('Austin');
   });
+
+  it('keeps the birthdays of key people for birthday chapters, and the events switch', async () => {
+    const client = createImmichClient({ url: immich.url, apiKey: 'test-api-key-1234' });
+    // Sam is secondary here: no birthday chapter for them.
+    const secondary = await gatherAssets(client, rules({ keyPersonIds: ['person-kevin'], secondaryPersonIds: ['person-sam'] }), { locale: 'fr' });
+    expect(secondary.retrospective!.birthdays).toBeUndefined();
+    const key = await gatherAssets(client, rules({ keyPersonIds: ['person-kevin', 'person-sam'] }), { retrospective: { ...secondary.retrospective!, eventChapters: false }, locale: 'fr' });
+    expect(key.retrospective!.birthdays).toEqual([{ personId: 'person-sam', name: 'Sam', day: '01-11' }]);
+    expect(key.retrospective!.eventChapters).toBe(false);
+  });
 });

@@ -35,8 +35,10 @@ export interface ChapterPlan {
   endsAt?: string;
   /** Chronological. */
   photoIds: string[];
-  /** R1 (`retrospective` mode): a trip or a run of home time. */
-  kind?: 'trip' | 'home';
+  /** R1 (`retrospective` mode): a trip, a run of home time, or an event at home. */
+  kind?: 'trip' | 'home' | 'event';
+  /** R1: what an event chapter celebrates. */
+  event?: RetroEventKind;
   /** R1: the persisted trip a trip chapter stands for. */
   tripId?: string;
   /** R1: 'user' when the title is the user's edit. */
@@ -44,6 +46,9 @@ export interface ChapterPlan {
   /** R1: trips folded into this chapter (too few photos, or over the chapter cap). */
   folded?: FoldedTrip[];
 }
+
+/** R1: events inside home time that get a chapter of their own. */
+export type RetroEventKind = 'birthday' | 'christmas' | 'busy';
 
 /** R1: a trip that lost its chapter and now reads as home time. */
 export interface FoldedTrip {

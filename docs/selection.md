@@ -104,18 +104,25 @@ The review page lists every named person seen in the gathered photos with picked
 
 A fork feature (spec: [milestones/retrospective.md](milestones/retrospective.md)). The wizard's **Year in review** tile asks for a year (December defaults to the current year, any other month to the previous one), the **key people** (at least one), the people **also in the book**, whether to add **landscapes from trips** (photos without people) and how to group **time at home** (by season or by month). It proposes 96 pages and the title "2026 in review" ("Rétrospective 2026" in `fr`).
 
-**State.** The book stores a `retrospective` next to its rules: the detected home, the trips and the home chapter titles. Each trip carries `titleSource`, `includedSource` and `datesSource` (`auto` or `user`). Every gather re-runs home and trip detection (as in [Trip suggestions](#trip-suggestions)) over the period and merges by date overlap: a trip that overlaps an edited one keeps the user's title, inclusion and dates, so edits survive re-runs.
+**State.** The book stores a `retrospective` next to its rules: the detected home, the trips, the home and event chapter titles, the key people's birthdays (month and day, from the Immich person birth date, refreshed by every gather) and the event switch (`eventChapters`, on unless turned off). Each trip carries `titleSource`, `includedSource` and `datesSource` (`auto` or `user`). Every gather re-runs home and trip detection (as in [Trip suggestions](#trip-suggestions)) over the period and merges by date overlap: a trip that overlaps an edited one keeps the user's title, inclusion and dates, so edits survive re-runs.
 
 **Chapters** (`planRetrospectiveChapters`, `packages/shared/src/retrospective.ts`):
 
 1. each included trip is a chapter (`trip_<id>`), titled "Trip to Lisbon" or "Lisbon, Porto & Pinhão";
 2. every other photo is home time, cut at season boundaries (December is its own "Year’s end" chapter) or months; a home chapter (`home_<key>`) is a maximal chronological run, so the book stays in order;
 3. home runs below `max(3 photos, 3% of the book)` merge into the previous chapter;
-4. trips with too few photos for a chapter fold into the home run around them, and above `maxChaptersFor(targetPages)` (12 at 96 pages) the smallest trip folds, again and again. The review panel notes each folded trip under it ("In “Spring”: too many chapters for the page count").
+4. events inside home time get a chapter of their own (`event_<key>`) from 3 photos, whatever the size of the book:
+   - **Christmas**: the photos of December 24–26 ("Christmas", "Noël", "Weihnachten");
+   - **birthdays** of key people: the day itself, plus any busy day within three days (the party), titled "Alex’s birthday" / "Anniversaire d’Alex";
+   - **busy days**: a home day with at least three times the median home day's photos and at least `max(3, 3% of the book)`; busy days in a row are one chapter, titled by the date and subtitled with the main place.
+
+   Events that overlap or touch join, keeping the highest kind (Christmas, then birthday, then busy day). Days inside an included trip stay with the trip;
+
+5. trips with too few photos for a chapter fold into the home run around them, and above `maxChaptersFor(targetPages)` (12 at 96 pages) the smallest event folds first, then the smallest trip, again and again. The review panel notes each folded trip under it ("In “Spring”: too many chapters for the page count").
 
 **Scoring.** A key person in the shot scores 0.9 on the people axis and keeps the "appears at least once" guarantee; a secondary person scores 0.82, with no guarantee. Person-less photos in a trip chapter get an extra penalty once they pass 35% of its picks (`SCENERY_QUOTA`), so a hiking trip does not become a landscape book.
 
-**Review panel.** A book in `retrospective` mode shows a **Chapters** panel on the review page: the home, each trip with an include toggle, its title and its start and end dates, and the home chapters with their titles and the grouping switch. Titles are applied on blur, and an empty title returns to the generated one. Inclusion and date changes re-gather (`refetch`); title and grouping changes only re-run the picker from cached analysis. **Home** is a select among the places seen on the most days (30 km clusters, up to six, the detected one first, refreshed by every gather): picking one marks it as the user's, re-gathers and detects the trips around it, and later gathers keep it until **Detect automatically** is chosen. Typing over a chapter opener title in the editor writes back to the same state (the trip, or `homeTitles`), so a later re-layout keeps it.
+**Review panel.** A book in `retrospective` mode shows a **Chapters** panel on the review page: the home, each trip with an include toggle, its title and its start and end dates, the home chapters with their titles and the grouping switch, and the event chapters with their titles and a switch to turn them off. Titles are applied on blur, and an empty title returns to the generated one. Inclusion and date changes re-gather (`refetch`); title and grouping changes only re-run the picker from cached analysis. **Home** is a select among the places seen on the most days (30 km clusters, up to six, the detected one first, refreshed by every gather): picking one marks it as the user's, re-gathers and detects the trips around it, and later gathers keep it until **Detect automatically** is chosen. Typing over a chapter opener title in the editor writes back to the same state (the trip, or `homeTitles` for home and event chapters), so a later re-layout keeps it.
 
 ## Layout
 

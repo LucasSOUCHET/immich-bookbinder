@@ -19,7 +19,7 @@ $S/run.sh stop    # kills whatever listens on 3399 and 2399
 ## What start does
 
 1. `corepack pnpm --filter @bookbinder/web build`: the server serves `apps/web/dist`, so **rebuild after every UI change** (or use the Vite dev server from `.claude/launch.json`).
-2. Fake Immich: `corepack pnpm --filter @bookbinder/server exec tsx src/test/fake-immich.ts --port 2399 --photos 80 --home 40`. Data is in 2026: home Austin, a New Orleans trip (Mar 14–15), a Lisbon/Porto/Pinhão trip (May 12–18). People: Kevin (`person-kevin`) and Sam (`person-sam`). Any API key of 10+ characters is accepted.
+2. Fake Immich: `corepack pnpm --filter @bookbinder/server exec tsx src/test/fake-immich.ts --port 2399 --photos 80 --home 40 --party 12`. Data is in 2026: home Austin, a New Orleans trip (Mar 14–15), a Lisbon/Porto/Pinhão trip (May 12–18), and Sam's birthday party at home on Jan 11 (12 photos; Sam's Immich birth date is Jan 11, so a book with Sam as a key person gets a birthday chapter). People: Kevin (`person-kevin`) and Sam (`person-sam`). Any API key of 10+ characters is accepted.
 3. Server, from `apps/server`: `PORT=3399 HOST=127.0.0.1 DATA_DIR=<work>/data SECRET_KEY=$(openssl rand -hex 32) ADMIN_PASSWORD=localtest WEB_FONTS=false LOG_LEVEL=warn corepack pnpm exec tsx src/main.ts`.
 4. Wait on `GET /api/health`, `POST /api/auth/login {"password":"localtest"}` with a cookie jar, then `PUT /api/settings/immich {"url":"http://127.0.0.1:2399","apiKey":"fake-key-123456"}`.
 

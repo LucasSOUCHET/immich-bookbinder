@@ -188,4 +188,25 @@ describe('RetroChapters (R1 review panel)', () => {
     expect(next.home).toMatchObject({ label: 'Lisbonne', source: 'auto' });
     expect(refetch).toBe(true);
   });
+
+  it('lists event chapters to rename, and turns them off', () => {
+    const onChange = vi.fn();
+    const withEvent: ChapterSummary[] = [...chapters, { id: 'event_christmas_2026', title: 'Noël', subtitle: '24–25 décembre 2026', total: 14, picked: 8, kind: 'event', event: 'christmas', titleSource: 'auto' }];
+    render(<RetroChapters retrospective={retro()} chapters={withEvent} onChange={onChange} />);
+    const input = screen.getByLabelText('Title of Noël');
+    fireEvent.change(input, { target: { value: 'Réveillon' } });
+    fireEvent.blur(input);
+    expect(onChange.mock.calls[0]![0].homeTitles).toEqual({ event_christmas_2026: 'Réveillon' });
+    expect(onChange.mock.calls[0]![1]).toBe(false);
+    const toggle = screen.getByRole('checkbox', { name: /birthdays, Christmas and busy days/ });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(onChange.mock.calls[1]![0].eventChapters).toBe(false);
+    expect(onChange.mock.calls[1]![1]).toBe(false);
+  });
+
+  it('says when no event was found', () => {
+    render(<RetroChapters retrospective={retro()} chapters={chapters} onChange={vi.fn()} />);
+    expect(screen.getByText(/No birthday, Christmas or busy day/)).toBeInTheDocument();
+  });
 });

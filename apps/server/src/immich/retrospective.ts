@@ -1,4 +1,4 @@
-import { RetroTrip, tripTitleIn, type BookAsset, type BookRetrospective, type Locale, type RetroHome, type SelectionSource } from '@bookbinder/shared';
+import { RetroTrip, tripTitleIn, type BookAsset, type BookRetrospective, type Locale, type RetroBirthday, type RetroHome, type SelectionSource } from '@bookbinder/shared';
 import type { ImmichClient, ImmichMetadataSearch } from './client.js';
 import { detectTrips, fetchGeoPoints, homeCandidates, type TripSuggestion } from './trips.js';
 
@@ -61,6 +61,24 @@ export function mergeTrips(previous: readonly RetroTrip[], fresh: readonly Retro
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }
 
+/** Birthdays (month and day) of the key people who have one in Immich; [] when people cannot be listed. */
+export async function keyBirthdays(client: ImmichClient, keyPersonIds: readonly string[]): Promise<RetroBirthday[]> {
+  if (keyPersonIds.length === 0) return [];
+  let people: Awaited<ReturnType<ImmichClient['getPeople']>>['people'];
+  try {
+    people = (await client.getPeople({ withHidden: true })).people;
+  } catch {
+    return [];
+  }
+  const out: RetroBirthday[] = [];
+  for (const id of keyPersonIds) {
+    const p = people.find((x) => x.id === id);
+    const day = p?.birthDate?.slice(5, 10);
+    if (p && p.name && day && /^\d{2}-\d{2}$/.test(day)) out.push({ personId: p.id, name: p.name, day });
+  }
+  return out;
+}
+
 /** Local calendar day of a photo, as the chapter planner reads it. */
 const dayOf = (a: BookAsset): string | undefined => a.takenAt?.slice(0, 10);
 
@@ -84,12 +102,15 @@ export async function gatherRetrospective(
   const fresh = points.length > 0 ? detectTrips(points, home ? { home } : {}).map((t) => retroTripFrom(t, locale)) : [];
   const trips = mergeTrips(previous?.trips ?? [], fresh);
   if (points.length === 0) warnings.push('No photo of the period has a GPS position, so no trips could be found; the chapters follow the seasons.');
+  const birthdays = await keyBirthdays(client, source.keyPersonIds);
   const retrospective: BookRetrospective = {
     ...(home ? { home } : {}),
     ...(homeOptions.length > 0 ? { homeOptions } : {}),
     homeGrouping: previous?.homeGrouping ?? 'season',
     trips,
     homeTitles: previous?.homeTitles ?? {},
+    ...(birthdays.length > 0 ? { birthdays } : {}),
+    ...(previous?.eventChapters !== undefined ? { eventChapters: previous.eventChapters } : {}),
   };
 
   // 2. Key and secondary people, one query each (Immich personIds means "all of").

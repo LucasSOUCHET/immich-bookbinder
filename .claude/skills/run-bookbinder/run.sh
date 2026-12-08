@@ -16,7 +16,7 @@ start)
   cd "$ROOT"
   corepack pnpm --filter @bookbinder/web build >"$WORK/web-build.log" 2>&1
   nohup corepack pnpm --filter @bookbinder/server exec tsx src/test/fake-immich.ts \
-    --port "$FAKE" --photos 80 --home 40 >"$WORK/fake.log" 2>&1 &
+    --port "$FAKE" --photos 80 --home 40 --party 12 >"$WORK/fake.log" 2>&1 &
   (cd apps/server && PORT=$APP HOST=127.0.0.1 DATA_DIR="$WORK/data" SECRET_KEY=$(openssl rand -hex 32) \
     ADMIN_PASSWORD=$PASS WEB_FONTS=false LOG_LEVEL=warn \
     nohup corepack pnpm exec tsx src/main.ts >"$WORK/server.log" 2>&1 &)
