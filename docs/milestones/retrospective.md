@@ -1,6 +1,6 @@
 # R1: year-in-review books ("Rétrospective 2026")
 
-Status: **draft for review** (fork, not upstream yet).
+Status: **implemented in the fork** (not upstream yet). How it works today: [selection.md](../selection.md#year-in-review-r1).
 
 Goal: one wizard choice that turns "these people, this period" into a finished book. The
 key people are always in it and the secondary people fill it out. Trips become chapters

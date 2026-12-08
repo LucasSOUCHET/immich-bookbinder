@@ -1,4 +1,4 @@
-import type { BookRetrospective, HomeGrouping, RetroTrip } from './book.js';
+import type { BookRetrospective, Chapter, HomeGrouping, RetroTrip } from './book.js';
 import { dateSpan, dayKeyOf, maxChaptersFor, type ChapterOptions, type ChapterPhoto, type ChapterPlan, type FoldedTrip } from './chapters.js';
 import { formatDateRangeIn, monthTitleIn, seasonTitleIn, type Locale, type Season } from './locale.js';
 
@@ -215,4 +215,78 @@ export function planRetrospective(sorted: readonly ChapterPhoto[], retro: BookRe
     if (host) (host.folded ??= []).push(f);
   }
   return plans;
+}
+
+/* ---------- Edits (R1 review panel, editor renames) ---------- */
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function editTrip(retro: BookRetrospective, tripId: string, edit: (t: RetroTrip) => RetroTrip): BookRetrospective {
+  if (!retro.trips.some((t) => t.id === tripId)) throw new RangeError(`Unknown trip ${tripId}`);
+  const trips = retro.trips.map((t) => (t.id === tripId ? edit(t) : t)).sort((a, b) => a.start.localeCompare(b.start));
+  return { ...retro, trips };
+}
+
+/** The user's title for a trip; an empty one hands the title back to the generator. */
+export function renameTrip(retro: BookRetrospective, tripId: string, title: string): BookRetrospective {
+  const clean = title.trim();
+  return editTrip(retro, tripId, (t) => (clean ? { ...t, title: clean, titleSource: 'user' } : { ...t, titleSource: 'auto' }));
+}
+
+export function setTripIncluded(retro: BookRetrospective, tripId: string, included: boolean): BookRetrospective {
+  return editTrip(retro, tripId, (t) => ({ ...t, included, includedSource: 'user' }));
+}
+
+/** New dates for a trip (YYYY-MM-DD, inclusive). The id stays: chapter ids and edits hang on it. */
+export function setTripDates(retro: BookRetrospective, tripId: string, start: string, end: string): BookRetrospective {
+  if (!ISO_DAY.test(start) || !ISO_DAY.test(end)) throw new RangeError(`Dates must be YYYY-MM-DD: ${start}, ${end}`);
+  if (start > end) throw new RangeError(`The start ${start} must be on or before the end ${end}`);
+  return editTrip(retro, tripId, (t) => ({ ...t, start, end, datesSource: 'user' }));
+}
+
+/** The user's title for a home chapter (keyed by chapter id); an empty one removes it. */
+export function renameHomeChapter(retro: BookRetrospective, chapterId: string, title: string): BookRetrospective {
+  const clean = title.trim();
+  const homeTitles = { ...retro.homeTitles };
+  if (clean) homeTitles[chapterId] = clean;
+  else delete homeTitles[chapterId];
+  return { ...retro, homeTitles };
+}
+
+/** Seasons or months. Home titles are keyed by chapter ids of the old grouping, so they go. */
+export function setHomeGrouping(retro: BookRetrospective, grouping: HomeGrouping): BookRetrospective {
+  if (retro.homeGrouping === grouping) return retro;
+  return { ...retro, homeGrouping: grouping, homeTitles: {} };
+}
+
+/**
+ * Chapter titles changed in the editor, written back to the state so the next layout keeps them.
+ * Only `trip_<id>` chapters of a known trip and `home_…` chapters count; returns `retro` itself
+ * when nothing changed.
+ */
+export function applyChapterRenames(retro: BookRetrospective, before: readonly Chapter[], after: readonly Chapter[]): BookRetrospective {
+  const old = new Map(before.map((c) => [c.id, c.title]));
+  let out = retro;
+  for (const ch of after) {
+    const prev = old.get(ch.id);
+    if (prev === undefined || prev === ch.title || !ch.title.trim()) continue;
+    if (ch.id.startsWith('trip_')) {
+      const tripId = ch.id.slice('trip_'.length);
+      if (out.trips.some((t) => t.id === tripId)) out = renameTrip(out, tripId, ch.title);
+    } else if (ch.id.startsWith('home_')) {
+      out = renameHomeChapter(out, ch.id, ch.title);
+    }
+  }
+  return out;
+}
+
+/** Whether an edit changes which photos are gathered (trip dates or inclusion), not only titles. */
+export function needsRefetch(before: BookRetrospective | undefined, after: BookRetrospective): boolean {
+  if (!before) return true;
+  const key = (r: BookRetrospective): string =>
+    r.trips
+      .map((t) => `${t.id}:${t.start}:${t.end}:${t.included}`)
+      .sort()
+      .join('|');
+  return key(before) !== key(after);
 }

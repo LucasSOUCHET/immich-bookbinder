@@ -1,4 +1,4 @@
-import { Book, CreateRenderInput, FORMAT_PRESETS, Id, Locale, SelectionRules, LuluProduct, type BookAsset, type Preflight, type RenderJob } from '@bookbinder/shared';
+import { Book, BookRetrospective, CreateRenderInput, applyChapterRenames, setTripDates, FORMAT_PRESETS, Id, Locale, SelectionRules, LuluProduct, type BookAsset, type Preflight, type RenderJob } from '@bookbinder/shared';
 import { preflightBook } from '@bookbinder/layout';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { randomUUID } from 'node:crypto';
@@ -18,6 +18,8 @@ const CreateBookInput = z.object({
   locale: Locale.optional(),
   rules: SelectionRules.optional(),
   luluProduct: LuluProduct.optional(),
+  /** R1: a year-in-review book may start with its grouping; trips come from the first gather. */
+  retrospective: BookRetrospective.optional(),
 });
 export type CreateBookInput = z.infer<typeof CreateBookInput>;
 
@@ -91,8 +93,28 @@ export const bookRoutes: FastifyPluginAsync = async (app) => {
         seen.add(slot.assetId);
       }
     }
+    // R1: chapter titles renamed in the editor go back to the year-in-review state, so a new layout keeps them.
+    const retro = parsed.data.retrospective ?? existing.retrospective;
+    const retrospective = retro ? applyChapterRenames(retro, existing.chapters, parsed.data.chapters) : undefined;
     // createdAt is server-owned; updatedAt always advances.
-    return store.save({ ...parsed.data, createdAt: existing.createdAt });
+    return store.save({ ...parsed.data, ...(retrospective ? { retrospective } : {}), createdAt: existing.createdAt });
+  });
+
+  /** R1: the review panel's edits (trip titles, dates, inclusion, home titles, grouping). */
+  app.put('/api/books/:id/retrospective', async (request, reply) => {
+    const params = IdParams.safeParse(request.params);
+    if (!params.success) return reply.badRequest('Invalid book id');
+    const existing = store.get(params.data.id);
+    if (!existing) return reply.notFound('Book not found');
+    const parsed = BookRetrospective.safeParse(request.body);
+    if (!parsed.success) return reply.badRequest(zodMessage(parsed.error));
+    try {
+      // Same checks as the panel: well-formed, ordered dates.
+      for (const t of parsed.data.trips) setTripDates(parsed.data, t.id, t.start, t.end);
+    } catch (err) {
+      return reply.badRequest((err as Error).message);
+    }
+    return store.save({ ...existing, retrospective: parsed.data });
   });
 
   app.delete('/api/books/:id', async (request, reply) => {

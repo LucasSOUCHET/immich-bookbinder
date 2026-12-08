@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { AiJob, AiTest, Book, BookAsset, ImmichStatus, LuluRemoteJob, LuluStatus, LuluWebhookView, NotificationTest, OrderView, Preflight, ReachabilityReport, RenderJob, SelectionRun, SelectionView, SettingsView, ShareView } from '@bookbinder/shared';
-import type { AiJobKind, AiSettingsInput, CreateShareInput, DecisionChoice, ImmichConnectionInput, Locale, LuluConnectionInput, LuluEnv, NotificationSettingsInput, PrepareOrderInput, RenderKind, SavedPet, SelectionRules, SelectionSource, UpdateShareInput } from '@bookbinder/shared';
+import type { AiJobKind, BookRetrospective, AiSettingsInput, CreateShareInput, DecisionChoice, ImmichConnectionInput, Locale, LuluConnectionInput, LuluEnv, NotificationSettingsInput, PrepareOrderInput, RenderKind, SavedPet, SelectionRules, SelectionSource, UpdateShareInput } from '@bookbinder/shared';
 import { del, get, isApiError, post, put } from './api.ts';
 
 /* ---------- Schemas for endpoints without a shared type ---------- */
@@ -376,7 +376,8 @@ export type SourceInput =
   | { kind: 'people'; personIds: string[] }
   | { kind: 'smart'; query: string; limit?: number }
   | { kind: 'pet'; name: string; query: string; exampleAssetIds?: string[]; limit?: number }
-  | { kind: 'favorites' };
+  | { kind: 'favorites' }
+  | { kind: 'retrospective'; takenAfter: string; takenBefore: string; keyPersonIds: string[]; secondaryPersonIds?: string[]; tripScenery?: boolean };
 
 export interface CreateBookInput {
   title: string;
@@ -385,6 +386,8 @@ export interface CreateBookInput {
   /** Locale of the printed book (M8). */
   locale?: Locale;
   rules?: Partial<Omit<SelectionRules, 'sources'>> & { sources: Array<SourceInput | SelectionSource> };
+  /** R1: the year-in-review grouping chosen in the wizard. */
+  retrospective?: Pick<BookRetrospective, 'homeGrouping' | 'trips' | 'homeTitles'>;
 }
 
 export function useCreateBook() {
@@ -431,6 +434,17 @@ export function useLayoutBook(id: string) {
     onSuccess: async (res) => {
       qc.setQueryData(keys.book(id), res.book);
       await Promise.all([qc.invalidateQueries({ queryKey: keys.bookAssets(id) }), qc.invalidateQueries({ queryKey: keys.books, exact: true })]);
+    },
+  });
+}
+
+/** R1: store the review panel's year-in-review edits; the caller re-runs the picker. */
+export function useSaveRetrospective(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (retrospective: BookRetrospective) => put(`/api/books/${encodeURIComponent(id)}/retrospective`, retrospective, Book),
+    onSuccess: (book) => {
+      qc.setQueryData(keys.book(id), book);
     },
   });
 }

@@ -9,6 +9,7 @@ import {
   THEMES,
   formatIsoRange,
   normalizeLocale,
+  retrospectiveTitleIn,
   type Locale,
   type SavedPet,
 } from '@bookbinder/shared';
@@ -28,10 +29,12 @@ import {
 } from '../lib/queries.ts';
 import type { AlbumSummary, PersonSummary, SourceInput, TripSuggestion } from '../lib/queries.ts';
 import { useDebounced } from '../lib/hooks.ts';
+import { RetroPicker, type RetroPickerValue } from '../components/Retrospective.tsx';
+import { RETRO_TARGET_PAGES, defaultRetroYear, retrospectiveInput } from '../lib/retrospective.ts';
 import { errorMessage, thumbnailUrl } from '../lib/api.ts';
 import { formatDateRange, formatNumber, formatTrim, pluralize } from '../lib/format.ts';
 
-type SourceKind = 'album' | 'trip' | 'people' | 'pet' | 'smart';
+type SourceKind = 'album' | 'trip' | 'people' | 'pet' | 'smart' | 'retrospective';
 
 const SOURCES: Array<{ kind: SourceKind; icon: IconName; name: string; desc: string }> = [
   { kind: 'album', icon: 'album', name: 'Album', desc: 'Pick one or more Immich albums.' },
@@ -58,6 +61,12 @@ const SOURCES: Array<{ kind: SourceKind; icon: IconName; name: string; desc: str
     icon: 'sparkles',
     name: 'Smart search',
     desc: 'Describe it: "sunsets over water", "kids at the beach".',
+  },
+  {
+    kind: 'retrospective',
+    icon: 'calendar',
+    name: 'Year in review',
+    desc: 'A year of your people: each trip is a chapter, time at home goes by season.',
   },
 ];
 
@@ -110,6 +119,22 @@ function tripTitleFor(t: TripSuggestion): string {
     timeZone: 'UTC',
   });
   return `${t.title}, ${month}`;
+}
+
+/* ---------- Year in review (R1) ---------- */
+
+function RetroPanel({ value, onChange, ready }: { value: RetroPickerValue; onChange: (v: RetroPickerValue) => void; ready: boolean }) {
+  const people = usePeople(ready);
+  const list = useMemo(() => [...(people.data?.people ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [people.data]);
+  if (people.isError) {
+    return (
+      <Note tone="error" role="alert">
+        Could not load people from Immich: {errorMessage(people.error)}
+      </Note>
+    );
+  }
+  if (people.isPending) return <Skeleton height={120} />;
+  return <RetroPicker people={list} value={value} onChange={onChange} />;
 }
 
 /* ---------- Album ---------- */
@@ -771,6 +796,13 @@ export function NewBookPage() {
   const [formatId, setFormatId] = useState(DEFAULT_FORMAT_ID);
   const [locale, setLocale] = useState<Locale>(() => normalizeLocale(typeof navigator !== 'undefined' ? navigator.language : undefined));
   const [targetPages, setTargetPages] = useState(TARGET_PAGES);
+  const [retro, setRetro] = useState<RetroPickerValue>(() => ({
+    year: defaultRetroYear(),
+    keyIds: [],
+    secondaryIds: [],
+    tripScenery: true,
+    grouping: 'season',
+  }));
   const [submitted, setSubmitted] = useState(false);
 
   const theme = THEMES[DEFAULT_THEME_ID];
@@ -815,6 +847,22 @@ export function NewBookPage() {
     setTripSuggestion(t);
     if (t) suggestTitle(tripTitleFor(t));
   };
+  const onSource = (kind: SourceKind) => {
+    setSource(kind);
+    // A year in review is a thicker book; leaving it restores the default unless the user typed a count.
+    if (kind === 'retrospective') {
+      if (targetPages === TARGET_PAGES) setTargetPages(RETRO_TARGET_PAGES);
+      suggestTitle(retrospectiveTitleIn(locale, retro.year));
+    } else if (targetPages === RETRO_TARGET_PAGES) setTargetPages(TARGET_PAGES);
+  };
+  const onRetro = (v: RetroPickerValue) => {
+    setRetro(v);
+    suggestTitle(retrospectiveTitleIn(locale, v.year));
+  };
+  const onLocale = (l: Locale) => {
+    setLocale(l);
+    if (source === 'retrospective') suggestTitle(retrospectiveTitleIn(l, retro.year));
+  };
   const onSmart = (patch: { query?: string; limit?: number }) => {
     setSmart((s) => ({ ...s, ...patch }));
     if (patch.query !== undefined) {
@@ -826,7 +874,9 @@ export function NewBookPage() {
   const tripValid =
     /^\d{4}-\d{2}-\d{2}$/.test(trip.from) && /^\d{4}-\d{2}-\d{2}$/.test(trip.to) && trip.from <= trip.to;
   const sourceValid =
-    source === 'album'
+    source === 'retrospective'
+      ? retro.keyIds.length > 0
+      : source === 'album'
       ? albumIds.length > 0
       : source === 'trip'
         ? tripValid
@@ -838,7 +888,9 @@ export function NewBookPage() {
   const sourceError =
     !submitted || sourceValid
       ? undefined
-      : source === 'album'
+      : source === 'retrospective'
+        ? 'Pick at least one key person.'
+        : source === 'album'
         ? 'Pick at least one album.'
         : source === 'trip'
           ? 'Pick a trip or enter a valid date range.'
@@ -872,6 +924,8 @@ export function NewBookPage() {
         return { kind: 'people', personIds: [...people] };
       case 'smart':
         return { kind: 'smart', query: smart.query.trim(), limit: smart.limit };
+      case 'retrospective':
+        return retrospectiveInput({ ...retro, locale }).rules.sources[0]!;
       case 'pet':
         throw new Error('pets build several sources');
     }
@@ -882,20 +936,30 @@ export function NewBookPage() {
     if (!title.trim() || !sourceValid) return;
     // A person book features its people unless the user picked others.
     const featuredPersonIds = featured.size > 0 ? [...featured] : source === 'people' ? [...people] : [];
+    const yearInReview = source === 'retrospective' ? retrospectiveInput({ ...retro, locale }) : undefined;
     create.mutate(
       {
         title: title.trim(),
         formatId,
         themeId: DEFAULT_THEME_ID,
         locale,
-        rules: { sources: buildSources(), targetPages, featuredPersonIds },
+        rules: yearInReview ? { ...yearInReview.rules, targetPages } : { sources: buildSources(), targetPages, featuredPersonIds },
+        ...(yearInReview ? { retrospective: yearInReview.retrospective } : {}),
       },
       { onSuccess: (book) => navigate(`/books/${encodeURIComponent(book.id)}/review`) },
     );
   };
 
   const summaryCount: { value: string; label: string } =
-    source === 'album'
+    source === 'retrospective'
+      ? {
+          value: String(retro.year),
+          label:
+            retro.keyIds.length > 0
+              ? `with ${pluralize(retro.keyIds.length, 'key person', 'key people')}, trips found when created`
+              : 'pick the key people',
+        }
+      : source === 'album'
       ? {
           value: formatNumber(selectedAlbums.reduce((n, a) => n + a.assetCount, 0)),
           label: `${selectedAlbums.reduce((n, a) => n + a.assetCount, 0) === 1 ? 'photo' : 'photos'} in ${pluralize(albumIds.length, 'album')}`,
@@ -950,7 +1014,7 @@ export function NewBookPage() {
                       role="radio"
                       aria-checked={on}
                       className={`card tile${on ? ' tile--on' : ''}`}
-                      onClick={() => setSource(s.kind)}
+                      onClick={() => onSource(s.kind)}
                       tabIndex={on ? 0 : -1}
                     >
                       <span className="tile__head">
@@ -975,7 +1039,9 @@ export function NewBookPage() {
               <section className="stack" style={{ gap: 12 }}>
                 <div className="row row--between">
                   <div className="label">
-                    {source === 'album'
+                    {source === 'retrospective'
+                      ? 'Year in review'
+                      : source === 'album'
                       ? 'Albums'
                       : source === 'trip'
                         ? 'Trip'
@@ -1005,6 +1071,7 @@ export function NewBookPage() {
                 {source === 'people' ? (
                   <PeoplePicker selected={people} onChange={onPeople} ready={ready} />
                 ) : null}
+                {source === 'retrospective' ? <RetroPanel value={retro} onChange={onRetro} ready={ready} /> : null}
                 {source === 'pet' ? <PetPicker selected={petIds} onChange={onPets} /> : null}
                 {source === 'smart' ? (
                   <SmartPanel query={smart.query} limit={smart.limit} onChange={onSmart} ready={ready} />
@@ -1012,7 +1079,7 @@ export function NewBookPage() {
               </section>
             )}
 
-            {ready ? (
+            {ready && source !== 'retrospective' ? (
               <FeaturedPeople
                 selected={featured}
                 onChange={setFeatured}
@@ -1135,7 +1202,7 @@ export function NewBookPage() {
                 hint="Chapter titles, dates and captions inside the printed book. The app interface keeps its own language (Settings)."
               >
                 {({ id, describedBy }) => (
-                  <Select id={id} value={locale} onChange={(e) => setLocale(e.target.value as Locale)} aria-describedby={describedBy}>
+                  <Select id={id} value={locale} onChange={(e) => onLocale(e.target.value as Locale)} aria-describedby={describedBy}>
                     {LOCALES.map((l) => (
                       <option key={l} value={l}>
                         {LOCALE_LABELS[l]}
@@ -1173,7 +1240,7 @@ export function NewBookPage() {
               <div className="summary__row">
                 <span className="muted">Pages</span>
                 <strong className="mono">
-                  {TARGET_PAGES}{' '}
+                  {targetPages}{' '}
                   {format ? (
                     <span className="muted">
                       ({format.minPages}–{format.maxPages})

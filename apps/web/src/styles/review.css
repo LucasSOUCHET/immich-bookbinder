@@ -484,3 +484,76 @@
   background: var(--surface-3);
   color: var(--text);
 }
+
+/* R1: year-in-review wizard step and review panel. */
+.retro-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 6px;
+}
+.retro-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 13px;
+  min-width: 0;
+}
+.retro-person img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.retro-person span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.retro-person--on {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.retro-person--off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.retro-trip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.retro-trip--off {
+  opacity: 0.6;
+}
+.retro-trip .input {
+  height: 34px;
+  font-size: 13px;
+}
+.retro-trip__title {
+  flex: 1;
+  min-width: 0;
+}
+.retro-trip__dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 6px;
+}
+.retro-trip__dates .input {
+  min-width: 0;
+}
+.retro-panel .seg {
+  align-self: flex-start;
+}
+.retro-panel > .stack > .input {
+  height: 34px;
+  font-size: 13px;
+}

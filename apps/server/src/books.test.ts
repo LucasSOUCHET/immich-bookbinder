@@ -118,3 +118,101 @@ describe('books CRUD', () => {
     expect(res.json().message).toMatch(/formatId/);
   });
 });
+
+describe('year-in-review state (R1)', () => {
+  let t: TestApp;
+  let cookie: string;
+  beforeAll(async () => {
+    t = await createTestApp();
+    cookie = await loginCookie(t.app);
+  });
+  afterAll(async () => {
+    await t.cleanup();
+  });
+
+  const LIS = '2026-05-10_2026-05-14';
+  const state = {
+    home: { lat: 49.44, lon: 1.1, label: 'Rouen', country: 'France', days: 200, source: 'auto' },
+    homeGrouping: 'season',
+    trips: [{ id: LIS, start: '2026-05-10', end: '2026-05-14', title: 'Voyage à Lisbonne', country: 'Portugal' }],
+    homeTitles: {},
+  };
+
+  async function create(extra: Record<string, unknown> = {}): Promise<Book> {
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/books',
+      headers: { cookie },
+      payload: {
+        title: 'Rétrospective 2026',
+        formatId: 'square-8.5',
+        themeId: 'warm-editorial',
+        locale: 'fr',
+        rules: {
+          sources: [{ kind: 'retrospective', takenAfter: '2026-01-01T00:00:00.000Z', takenBefore: '2026-12-31T23:59:59.999Z', keyPersonIds: ['p1'] }],
+          chapters: 'retrospective',
+          targetPages: 96,
+        },
+        ...extra,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    return Book.parse(res.json());
+  }
+
+  it('a new book can start with a grouping (the wizard’s season/month choice)', async () => {
+    const book = await create({ retrospective: { homeGrouping: 'month' } });
+    expect(book.retrospective).toEqual({ homeGrouping: 'month', trips: [], homeTitles: {} });
+  });
+
+  it('PUT /retrospective stores the edited state and returns the book', async () => {
+    const book = await create();
+    const edited = { ...state, trips: [{ ...state.trips[0], title: 'Portugal en famille', titleSource: 'user', included: false, includedSource: 'user' }] };
+    const res = await t.app.inject({ method: 'PUT', url: `/api/books/${book.id}/retrospective`, headers: { cookie }, payload: edited });
+    expect(res.statusCode).toBe(200);
+    const saved = Book.parse(res.json());
+    expect(saved.retrospective?.trips[0]).toMatchObject({ title: 'Portugal en famille', titleSource: 'user', included: false });
+    expect(saved.updatedAt >= book.updatedAt).toBe(true);
+    const got = Book.parse((await t.app.inject({ method: 'GET', url: `/api/books/${book.id}`, headers: { cookie } })).json());
+    expect(got.retrospective).toEqual(saved.retrospective);
+  });
+
+  it('PUT /retrospective refuses reversed dates, bad bodies and unknown books', async () => {
+    const book = await create();
+    const reversed = { ...state, trips: [{ ...state.trips[0], start: '2026-05-14', end: '2026-05-10' }] };
+    const bad = await t.app.inject({ method: 'PUT', url: `/api/books/${book.id}/retrospective`, headers: { cookie }, payload: reversed });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().message).toMatch(/2026-05-14/);
+    const garbage = await t.app.inject({ method: 'PUT', url: `/api/books/${book.id}/retrospective`, headers: { cookie }, payload: { trips: 'x' } });
+    expect(garbage.statusCode).toBe(400);
+    const missing = await t.app.inject({ method: 'PUT', url: '/api/books/nope/retrospective', headers: { cookie }, payload: state });
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it('a chapter renamed in the editor is written back to the state, so a new layout keeps it', async () => {
+    const book = await create();
+    const withState = Book.parse(
+      (await t.app.inject({ method: 'PUT', url: `/api/books/${book.id}/retrospective`, headers: { cookie }, payload: state })).json(),
+    );
+    const laidOut = Book.parse(
+      (
+        await t.app.inject({
+          method: 'PUT',
+          url: `/api/books/${book.id}`,
+          headers: { cookie },
+          payload: { ...withState, chapters: [{ id: `trip_${LIS}`, title: 'Voyage à Lisbonne', startsAtPage: 3 }, { id: 'home_2026-summer', title: 'Été', startsAtPage: 9 }] },
+        })
+      ).json(),
+    );
+    const res = await t.app.inject({
+      method: 'PUT',
+      url: `/api/books/${book.id}`,
+      headers: { cookie },
+      payload: { ...laidOut, chapters: [{ id: `trip_${LIS}`, title: 'Lisbonne !', startsAtPage: 3 }, { id: 'home_2026-summer', title: 'Été à Rouen', startsAtPage: 9 }] },
+    });
+    expect(res.statusCode).toBe(200);
+    const saved = Book.parse(res.json());
+    expect(saved.retrospective?.trips[0]).toMatchObject({ title: 'Lisbonne !', titleSource: 'user' });
+    expect(saved.retrospective?.homeTitles).toEqual({ 'home_2026-summer': 'Été à Rouen' });
+  });
+});

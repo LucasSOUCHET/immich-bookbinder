@@ -14,6 +14,7 @@ A book's rules name one or more sources; their photos are unioned, de-duplicated
 | `smart`     | `POST /search/smart` with the query (CLIP) and `limit` (default 200, at most 1000) best matches. A warning notes when the limit was hit. Smart results carry EXIF but no people list.                                                                                                                                                                          |
 | `favorites` | `isFavorite` in the metadata search.                                                                                                                                                                                                                                                                                                                           |
 | `pet`       | A pet saved in Settings (M7): `POST /search/smart` for its `query` plus, per example photo, a `queryAssetId` similarity search, each capped at `limit`, unioned. Immich has no pet recognition; this is what its CLIP index can do. Examples that no longer exist are reported, not fatal. The **People & pets** page and Settings edit the saved pets; the wizard offers them as a source (several pets = several sources). |
+| `retrospective` | R1 year in review: a period (`year` or `from`/`to`), key people and secondary people. One metadata search per person, unioned, plus (with `tripScenery`) the person-less photos taken during an included trip. Photos showing only other people are left out. See [Year in review](#year-in-review-r1). |
 
 ### Trip suggestions
 
@@ -72,6 +73,7 @@ With Claude enabled, **Best of burst** on the book page sends the thumbnails of 
 - **auto / places** (default): each photo gets a place key: city, else region (`state`), else a GPS cluster (40 km) named after the nearest city seen in the book within 80 km (else "Somewhere in <country>", else rounded coordinates), else country. Maximal chronological runs of one key become chapters. Runs shorter than 3% of the book (at least 3 photos) merge into a neighbour (preferring one with the same place, so a two-hour detour vanishes into its day), and the count is capped at one chapter per 8 target pages (at most 12) by merging the smallest runs. A book that is one place from start to end gets no chapters.
 - **days**: runs of calendar days, merged the same way; titled "Day 3" / "Days 3–4", subtitled with the date and the dominant place.
 - **none**: no chapters.
+- **retrospective**: trips plus home time by season or month, for year-in-review books; see [Year in review](#year-in-review-r1).
 
 Books with fewer than 6 photos never get chapters. A chapter's subtitle is its date range ("May 12 – 14, 2026") plus the country when the book spans several countries.
 
@@ -98,6 +100,23 @@ Every candidate carries reasons (`Reason.kind`): `top-score`, `favorite`, `best-
 
 The review page lists every named person seen in the gathered photos with picked/total counts; clicking one filters the grid, and the star marks the person as **featured** (`featuredPersonIds`): featured people score 0.9 on the people axis and are guaranteed at least one appearance. A book created from the People source features its people by default. Chapters can be shown as groups or used as a filter, and the grid can be grouped by chapter or by day.
 
+## Year in review (R1)
+
+A fork feature (spec: [milestones/retrospective.md](milestones/retrospective.md)). The wizard's **Year in review** tile asks for a year (December defaults to the current year, any other month to the previous one), the **key people** (at least one), the people **also in the book**, whether to add **landscapes from trips** (photos without people) and how to group **time at home** (by season or by month). It proposes 96 pages and the title "2026 in review" ("Rétrospective 2026" in `fr`).
+
+**State.** The book stores a `retrospective` next to its rules: the detected home, the trips and the home chapter titles. Each trip carries `titleSource`, `includedSource` and `datesSource` (`auto` or `user`). Every gather re-runs home and trip detection (as in [Trip suggestions](#trip-suggestions)) over the period and merges by date overlap: a trip that overlaps an edited one keeps the user's title, inclusion and dates, so edits survive re-runs.
+
+**Chapters** (`planRetrospectiveChapters`, `packages/shared/src/retrospective.ts`):
+
+1. each included trip is a chapter (`trip_<id>`), titled "Trip to Lisbon" or "Lisbon, Porto & Pinhão";
+2. every other photo is home time, cut at season boundaries (December is its own "Year’s end" chapter) or months; a home chapter (`home_<key>`) is a maximal chronological run, so the book stays in order;
+3. home runs below `max(3 photos, 3% of the book)` merge into the previous chapter;
+4. trips with too few photos for a chapter fold into the home run around them, and above `maxChaptersFor(targetPages)` (12 at 96 pages) the smallest trip folds, again and again. The review panel notes each folded trip under it ("In “Spring”: too many chapters for the page count").
+
+**Scoring.** A key person in the shot scores 0.9 on the people axis and keeps the "appears at least once" guarantee; a secondary person scores 0.82, with no guarantee. Person-less photos in a trip chapter get an extra penalty once they pass 35% of its picks (`SCENERY_QUOTA`), so a hiking trip does not become a landscape book.
+
+**Review panel.** A book in `retrospective` mode shows a **Chapters** panel on the review page: the detected home, each trip with an include toggle, its title and its start and end dates, and the home chapters with their titles and the grouping switch. Titles are applied on blur, and an empty title returns to the generated one. Inclusion and date changes re-gather (`refetch`); title and grouping changes only re-run the picker from cached analysis. Typing over a chapter opener title in the editor writes back to the same state (the trip, or `homeTitles`), so a later re-layout keeps it.
+
 ## Layout
 
 `POST /api/books/:id/layout` places only the picked photos (chronologically) once a selection exists; without one it places everything, as in M1. The chapter plan is recomputed from every gathered photo (so it matches the picker's), picked photos keep their chapter, and each chapter with photos opens on a spread: a full-bleed hero (the chapter's best-scored photo whose shape suits the page) on the verso, then the title page with place, date range, a rule and the photo count on the recto, aligned with a blank when needed. Composite scores steer higher-scored photos to hero slots within a page (`assignPhotos` in `packages/layout`), without changing which template is chosen. Opener pages carry no folio and keep their template in the editor; their title and subtitle can be typed over per book.
@@ -114,6 +133,7 @@ Every slot cover-fits its photo (CSS `object-fit: cover`), so a 3:2 photo in a s
 | `POST /api/books/:id/selection/runs`     | Queue a run; body `{ refetch?, rules? }`; 202 with the run                                                |
 | `GET /api/books/:id/selection/runs/:rid` | Poll a run (`phase`, `done`/`total`, `warnings`, `error`)                                                 |
 | `PUT /api/books/:id/selection/decisions` | `{ decisions: [{ assetId, decision: 'user-in' \| 'user-out' \| 'auto' }] }`; returns the updated view     |
+| `PUT /api/books/:id/retrospective`      | Replace the year-in-review state; 400 when a trip's dates are not YYYY-MM-DD or end before they start   |
 | `GET /api/immich/trips?from&to`          | Trip suggestions for a YYYY-MM-DD range                                                                   |
 | `GET /api/immich/places?name=`           | Gazetteer hits for the place picker                                                                       |
 | `GET /api/immich/smart?q=&size=`         | A preview of a smart-search query                                                                         |

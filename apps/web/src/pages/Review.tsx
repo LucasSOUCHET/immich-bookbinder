@@ -6,7 +6,8 @@ import { PageHeader } from '../components/Shell.tsx';
 import { Icon } from '../components/Icon.tsx';
 import type { IconName } from '../components/Icon.tsx';
 import { Button, Chip, Note, Select, Skeleton } from '../components/ui.tsx';
-import { isActiveRun, keys, useBook, useBookAssets, useLayoutBook, useResetDecisions, useRevertBurst, useSelection, useSetDecisions, useSettings, useStartSelection } from '../lib/queries.ts';
+import { isActiveRun, keys, useBook, useBookAssets, useLayoutBook, useResetDecisions, useRevertBurst, useSelection, useSaveRetrospective, useSetDecisions, useSettings, useStartSelection } from '../lib/queries.ts';
+import { RetroChapters } from '../components/Retrospective.tsx';
 import { errorMessage, isApiError, thumbnailUrl } from '../lib/api.ts';
 import { formatNumber, pluralize } from '../lib/format.ts';
 
@@ -66,6 +67,7 @@ const CHAPTER_MODES: Array<{ id: ChapterMode; name: string; hint: string }> = [
   { id: 'days', name: 'By day', hint: 'One chapter per day or run of days.' },
   { id: 'none', name: 'No chapters', hint: 'A continuous book after the title page.' },
 ];
+const RETRO_MODE = { id: 'retrospective' as const, name: 'Year in review', hint: 'Each trip is a chapter; time at home goes by season or month.' };
 
 type GroupBy = 'chapter' | 'day';
 
@@ -377,6 +379,7 @@ export function ReviewPage() {
   const selection = useSelection(id);
   const settings = useSettings();
   const start = useStartSelection(id ?? '');
+  const saveRetro = useSaveRetrospective(id ?? '');
   const decide = useSetDecisions(id ?? '');
   const resetDecisions = useResetDecisions(id ?? '');
   const layout = useLayoutBook(id ?? '');
@@ -641,7 +644,7 @@ export function ReviewPage() {
               <div className="stack" style={{ gap: 8 }}>
                 <div className="label">Chapters</div>
                 <Select value={rules.chapters} onChange={(e) => updateRules({ ...rules, chapters: e.target.value as ChapterMode })} aria-label="Chapter mode">
-                  {CHAPTER_MODES.map((m) => (
+                  {(book.data?.retrospective || rules.chapters === 'retrospective' ? [...CHAPTER_MODES, RETRO_MODE] : CHAPTER_MODES).map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
                     </option>
@@ -663,8 +666,20 @@ export function ReviewPage() {
                     })}
                   </div>
                 ) : (
-                  <div className="muted small">{CHAPTER_MODES.find((m) => m.id === rules.chapters)?.hint}</div>
+                  <div className="muted small">{[...CHAPTER_MODES, RETRO_MODE].find((m) => m.id === rules.chapters)?.hint}</div>
                 )}
+                {rules.chapters === 'retrospective' && book.data?.retrospective ? (
+                  <RetroChapters
+                    retrospective={book.data.retrospective}
+                    chapters={chapters}
+                    onChange={(next, refetch) => saveRetro.mutate(next, { onSuccess: () => start.mutate(refetch ? { refetch: true } : {}) })}
+                  />
+                ) : null}
+                {saveRetro.isError ? (
+                  <Note tone="error" role="alert">
+                    Could not save: {errorMessage(saveRetro.error)}
+                  </Note>
+                ) : null}
                 {rules.chapters !== 'none' ? (
                   <Toggle name="Map of the chapter's photos on each opener" checked={rules.chapterMaps} onChange={(v) => updateRules({ ...rules, chapterMaps: v })} />
                 ) : null}
