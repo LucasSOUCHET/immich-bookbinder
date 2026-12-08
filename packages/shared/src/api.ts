@@ -169,7 +169,7 @@ export const REQUIRED_IMMICH_PERMISSIONS = [
 export type RequiredImmichPermission = (typeof REQUIRED_IMMICH_PERMISSIONS)[number];
 
 /** Immich server version the vendored OpenAPI spec (specs/immich-openapi.json) describes. */
-export const SUPPORTED_IMMICH_VERSION = '3.3.5';
+export const SUPPORTED_IMMICH_VERSION = '3.4.2';
 
 /* ---------- Print readiness (M4) ---------- */
 

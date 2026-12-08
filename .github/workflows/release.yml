@@ -1,8 +1,8 @@
 name: Release image
 
-# Pushes ghcr.io/kcb064/immich-bookbinder on every commit to main ("latest" plus
+# Pushes ghcr.io/lucassouchet/immich-bookbinder on every commit to main ("latest" plus
 # a short-sha tag) and on version tags (semver tags). Pull with
-#   docker pull ghcr.io/kcb064/immich-bookbinder:latest
+#   docker pull ghcr.io/lucassouchet/immich-bookbinder:latest
 on:
   push:
     branches: [main]
