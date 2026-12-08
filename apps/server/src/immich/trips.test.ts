@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createImmichClient } from './client.js';
 import {
+  detectHome,
   detectTrips,
   fetchGeoPoints,
   monthsBetween,
@@ -131,5 +132,36 @@ describe('fetchGeoPoints against the fake Immich', () => {
     expect(trips[0]!.places.map((p) => p.name)).toEqual(['Lisbon', 'Porto', 'Pinhão']);
     expect(trips[0]!.places[0]!.count).toBeGreaterThan(trips[0]!.places[1]!.count);
     expect(trips[1]).toMatchObject({ start: '2026-03-14', end: '2026-03-15', title: 'New Orleans' });
+  });
+});
+
+describe('detectHome (R1)', () => {
+  const home = FAKE_PLACES['Austin']!;
+  const lisbon = FAKE_PLACES['Lisbon']!;
+
+  it('picks the cluster seen on the most days, labelled by its city and country', () => {
+    const points: GeoPoint[] = [];
+    for (let d = 1; d <= 10; d++) points.push(point(`h${d}`, `2026-04-${String(d).padStart(2, '0')}`, home));
+    // More photos in Lisbon, but on fewer days.
+    for (let k = 0; k < 30; k++) points.push(point(`l${k}`, `2026-05-${12 + (k % 3)}`, lisbon, k / 5000));
+    expect(detectHome(points)).toMatchObject({ label: 'Austin', country: home.country, days: 10 });
+    expect(detectHome([])).toBeUndefined();
+  });
+
+  it('labels a home without city by its country, else by coordinates', () => {
+    const p = (id: string, day: string, extra: Partial<GeoPoint>): GeoPoint => ({ id, takenAt: `${day}T12:00:00.000Z`, localDay: day, lat: 10, lon: 20, ...extra });
+    expect(detectHome([p('a', '2026-01-01', { country: 'Chad' })])!.label).toBe('Chad');
+    expect(detectHome([p('a', '2026-01-01', {})])!.label).toBe('10.00°, 20.00°');
+  });
+
+  it('uses a home the user chose instead of the detected one', () => {
+    const points: GeoPoint[] = [];
+    for (let d = 1; d <= 10; d++) points.push(point(`h${d}`, `2026-04-${String(d).padStart(2, '0')}`, home));
+    for (let d = 12; d <= 14; d++) points.push(point(`l${d}`, `2026-05-${d}`, lisbon));
+    // Detected home: Austin, so the Lisbon days are a trip.
+    expect(detectTrips(points).map((t) => t.start)).toEqual(['2026-05-12']);
+    // Home set to Lisbon: the Austin days become the trip and Lisbon is home.
+    const fromLisbon = detectTrips(points, { home: { lat: lisbon.lat, lon: lisbon.lon } });
+    expect(fromLisbon.map((t) => [t.start, t.end])).toEqual([['2026-04-01', '2026-04-10']]);
   });
 });

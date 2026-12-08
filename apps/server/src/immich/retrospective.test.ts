@@ -2,11 +2,37 @@ import { RetroTrip, SelectionRules } from '@bookbinder/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createImmichClient } from './client.js';
 import { gatherAssets } from './gather.js';
-import { mergeTrips } from './retrospective.js';
+import { mergeTrips, retroTripFrom } from './retrospective.js';
 import { startFakeImmich, type FakeImmich } from '../test/fake-immich.js';
 
 const trip = (start: string, end: string, extra: Partial<RetroTrip> = {}): RetroTrip =>
   RetroTrip.parse({ id: `${start}_${end}`, start, end, title: `Trip ${start}`, ...extra });
+
+describe('retroTripFrom', () => {
+  const box: [number, number, number, number] = [0, 0, 1, 1];
+  const suggestion = (names: string[], country?: string) => ({
+    id: '2026-05-10_2026-05-14',
+    title: 'ignored',
+    start: '2026-05-10',
+    end: '2026-05-14',
+    days: 5,
+    photoCount: 40,
+    places: names.map((name, i) => ({ name, bbox: box, count: 10 - i })),
+    ...(country ? { country } : {}),
+  });
+
+  it('titles the trip in the book locale, with auto sources and included', () => {
+    const t = retroTripFrom(suggestion(['Lisboa', 'Sintra'], 'Portugal'), 'fr');
+    expect(t).toMatchObject({ id: '2026-05-10_2026-05-14', start: '2026-05-10', end: '2026-05-14', country: 'Portugal', title: 'Lisboa et Sintra', titleSource: 'auto', included: true, includedSource: 'auto', datesSource: 'auto' });
+    expect(t.places.map((p) => [p.name, p.count])).toEqual([['Lisboa', 10], ['Sintra', 9]]);
+    expect(retroTripFrom(suggestion(['Lisboa']), 'en').title).toBe('Trip to Lisboa');
+  });
+
+  it('uses the country alone when only country-level places are known', () => {
+    expect(retroTripFrom(suggestion(['Portugal', 'Portugal'], 'Portugal'), 'fr').title).toBe('Portugal');
+    expect(retroTripFrom(suggestion([]), 'fr').title).toBe('Voyage');
+  });
+});
 
 describe('mergeTrips', () => {
   it('keeps user edits of an overlapping trip and refreshes the rest', () => {

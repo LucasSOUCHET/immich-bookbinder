@@ -267,3 +267,86 @@ describe('selection engine against the fake Immich', () => {
     await t.app.inject({ method: 'PUT', url: '/api/settings/immich', headers: { cookie }, payload: { url: immich.url, apiKey: 'test-api-key-1234' } });
   });
 });
+
+describe('year-in-review book against the fake Immich (R1)', () => {
+  let t: TestApp;
+  let cookie: string;
+  let immich: FakeImmich;
+  let bookId: string;
+  const range = { takenAfter: '2026-01-01T00:00:00.000Z', takenBefore: '2026-12-31T23:59:59.000Z' };
+
+  beforeAll(async () => {
+    // Austin at home from January, a New Orleans weekend in March, Portugal in May.
+    immich = await startFakeImmich({ photos: 48, homePhotos: 30, originalLongEdge: 1200 });
+    t = await createTestApp({}, { selection: { concurrency: 2 } });
+    cookie = await loginCookie(t.app);
+    await t.app.inject({ method: 'PUT', url: '/api/settings/immich', headers: { cookie }, payload: { url: immich.url, apiKey: 'test-api-key-1234' } });
+    const created = await t.app.inject({
+      method: 'POST',
+      url: '/api/books',
+      headers: { cookie },
+      payload: {
+        title: 'Rétrospective 2026',
+        formatId: 'lulu-square-8.5',
+        themeId: 'warm-editorial',
+        locale: 'fr',
+        rules: {
+          sources: [{ kind: 'retrospective', ...range, keyPersonIds: ['person-kevin'], secondaryPersonIds: ['person-sam'] }],
+          featuredPersonIds: ['person-kevin'],
+          secondaryPersonIds: ['person-sam'],
+          chapters: 'retrospective',
+          targetPages: 96,
+        },
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    bookId = Book.parse(created.json()).id;
+  });
+  afterAll(async () => {
+    await t.cleanup();
+    await immich.close();
+  });
+
+  it('persists detected trips and serves trip and home chapters with their R1 fields', async () => {
+    await t.app.inject({ method: 'POST', url: `/api/books/${bookId}/selection/runs`, headers: { cookie }, payload: {} });
+    await t.app.selections.idle();
+
+    const book = Book.parse((await t.app.inject({ method: 'GET', url: `/api/books/${bookId}`, headers: { cookie } })).json());
+    expect(book.retrospective?.home?.label).toBe('Austin');
+    const trips = book.retrospective!.trips;
+    expect(trips.map((tr) => tr.start)).toEqual(['2026-03-14', '2026-05-12']);
+    expect(trips[0]!.title).toBe('Voyage à New Orleans');
+
+    const view = SelectionView.parse((await t.app.inject({ method: 'GET', url: `/api/books/${bookId}/selection`, headers: { cookie } })).json());
+    const kinds = view.chapters.map((c) => c.kind);
+    expect(kinds).toContain('trip');
+    expect(kinds).toContain('home');
+    const portugal = view.chapters.find((c) => c.tripId === trips[1]!.id)!;
+    expect(portugal).toMatchObject({ kind: 'trip', titleSource: 'auto' });
+    expect(portugal.total).toBeGreaterThan(0);
+    expect(view.chapters.find((c) => c.kind === 'home')!.title).toMatch(/^(Hiver|Printemps|Été|Automne|Fin d’année)/);
+    // Every key person appears.
+    const picked = new Set(view.candidates.filter((c) => c.decision === 'auto-in' || c.decision === 'user-in').map((c) => c.assetId));
+    expect(immich.assets.some((a) => picked.has(a.id) && a.people?.some((p) => p.id === 'person-kevin'))).toBe(true);
+  });
+
+  it('keeps a user trip title through a refetch and lays out with it', async () => {
+    const book = Book.parse((await t.app.inject({ method: 'GET', url: `/api/books/${bookId}`, headers: { cookie } })).json());
+    const edited = {
+      ...book.retrospective!,
+      trips: book.retrospective!.trips.map((tr) => (tr.start === '2026-05-12' ? { ...tr, title: 'Portugal en famille', titleSource: 'user' as const } : tr)),
+    };
+    t.app.books.save({ ...book, retrospective: edited });
+
+    await t.app.inject({ method: 'POST', url: `/api/books/${bookId}/selection/runs`, headers: { cookie }, payload: { refetch: true } });
+    await t.app.selections.idle();
+    const after = Book.parse((await t.app.inject({ method: 'GET', url: `/api/books/${bookId}`, headers: { cookie } })).json());
+    expect(after.retrospective!.trips.find((tr) => tr.start === '2026-05-12')!.title).toBe('Portugal en famille');
+
+    const res = await t.app.inject({ method: 'POST', url: `/api/books/${bookId}/layout`, headers: { cookie }, payload: { refetch: true } });
+    expect(res.statusCode, res.body).toBe(200);
+    const laid = LayoutResponse.parse(res.json());
+    expect(laid.book.chapters.some((c) => c.title === 'Portugal en famille')).toBe(true);
+    expect(laid.book.retrospective!.trips.find((tr) => tr.start === '2026-05-12')!.titleSource).toBe('user');
+  });
+});

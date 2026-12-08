@@ -7,7 +7,12 @@ import {
   formatNumberIn,
   formatShortDateIn,
   normalizeLocale,
+  joinNamesIn,
+  monthTitleIn,
   photographsLabelIn,
+  retrospectiveTitleIn,
+  seasonTitleIn,
+  tripTitleIn,
 } from './locale.js';
 
 describe('locale', () => {
@@ -68,5 +73,49 @@ describe('locale', () => {
     expect(dayChapterTitleIn('fr', 3, 4)).toBe('Jours 3–4');
     expect(photographsLabelIn('fr', 1)).toBe('1 photographie');
     expect(photographsLabelIn('fr', 182)).toBe('182 photographies');
+  });
+});
+
+describe('year-in-review strings (R1)', () => {
+  it('names seasons, with December as the year end', () => {
+    expect(seasonTitleIn('fr', 'spring')).toBe('Printemps');
+    expect(seasonTitleIn('fr', 'summer')).toBe('Été');
+    expect(seasonTitleIn('fr', 'yearEnd')).toBe('Fin d’année');
+    expect(seasonTitleIn('en', 'autumn')).toBe('Autumn');
+    expect(seasonTitleIn('de', 'winter')).toBe('Winter');
+  });
+
+  it('names months, capitalised', () => {
+    expect(monthTitleIn('fr', 1)).toBe('Janvier');
+    expect(monthTitleIn('fr', 8)).toBe('Août');
+    expect(monthTitleIn('en', 12)).toBe('December');
+    expect(monthTitleIn('de', 3)).toBe('März');
+  });
+
+  it('joins names with the locale conjunction', () => {
+    expect(joinNamesIn('fr', [])).toBe('');
+    expect(joinNamesIn('fr', ['A'])).toBe('A');
+    expect(joinNamesIn('fr', ['A', 'B', 'C'])).toBe('A, B et C');
+    expect(joinNamesIn('en', ['A', 'B'])).toBe('A & B');
+    expect(joinNamesIn('de', ['A', 'B'])).toBe('A und B');
+  });
+
+  it('titles trips by their places', () => {
+    expect(tripTitleIn('fr', [])).toBe('Voyage');
+    expect(tripTitleIn('fr', ['Lisbonne'])).toBe('Voyage à Lisbonne');
+    expect(tripTitleIn('en', ['Lisbon'])).toBe('Trip to Lisbon');
+    expect(tripTitleIn('de', ['Lissabon'])).toBe('Reise nach Lissabon');
+    expect(tripTitleIn('fr', ['Lisbonne', 'Sintra'])).toBe('Lisbonne et Sintra');
+    expect(tripTitleIn('fr', ['Lisbonne', 'Sintra', 'Porto'])).toBe('Lisbonne, Sintra et Porto');
+    expect(tripTitleIn('fr', ['A', 'B', 'C', 'D', 'E'])).toBe('A, B et 3 autres étapes');
+    expect(tripTitleIn('en', ['A', 'B', 'C', 'D'])).toBe('A, B & 2 more places');
+    expect(tripTitleIn('fr', ['Portugal'], true)).toBe('Portugal');
+    expect(tripTitleIn('fr', ['Espagne', 'Portugal'], true)).toBe('Espagne et Portugal');
+  });
+
+  it('titles the book', () => {
+    expect(retrospectiveTitleIn('fr', 2026)).toBe('Rétrospective 2026');
+    expect(retrospectiveTitleIn('en', 2026)).toBe('2026 in review');
+    expect(retrospectiveTitleIn('de', 2026)).toBe('Rückblick 2026');
   });
 });
