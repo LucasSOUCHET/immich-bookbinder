@@ -30,7 +30,7 @@ const trip = (id: string, start: string, end: string, title: string, extra: Part
 
 function retro(extra: Partial<BookRetrospective> = {}): BookRetrospective {
   return {
-    home: { lat: 49.44, lon: 1.1, label: 'Rouen', country: 'France', days: 200, source: 'auto' },
+    home: { lat: 46.0, lon: 2.0, label: 'Springfield', country: 'France', days: 200, source: 'auto' },
     homeGrouping: 'season',
     trips: [
       trip('2026-05-10_2026-05-14', '2026-05-10', '2026-05-14', 'Voyage à Lisbonne', { country: 'Portugal' }),

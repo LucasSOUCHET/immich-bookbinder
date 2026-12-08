@@ -190,7 +190,7 @@ Immich permissions: nothing new. `timeline.read` and `asset.read` are already re
 
 - **In the editor,** typing over an opener title writes back to the same state (the trip or
   `homeTitles`), so a later re-layout keeps it.
-- **Home:** the panel shows the detected home ("Maison : Rouen, 212 jours"). The user can pick
+- **Home:** the panel shows the detected home ("Maison : Springfield, 212 jours"). The user can pick
   another city from the gathered photos' places, which sets `home.source = 'user'` and re-runs
   trip detection.
 

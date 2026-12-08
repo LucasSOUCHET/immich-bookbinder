@@ -15,7 +15,7 @@ const ROM = '2026-08-08_2026-08-12';
 
 function retro(extra: Partial<BookRetrospective> = {}): BookRetrospective {
   return {
-    home: { lat: 49.44, lon: 1.1, label: 'Rouen', country: 'France', days: 200, source: 'auto' },
+    home: { lat: 46.0, lon: 2.0, label: 'Springfield', country: 'France', days: 200, source: 'auto' },
     homeGrouping: 'season',
     trips: [
       RetroTrip.parse({ id: LIS, start: '2026-05-10', end: '2026-05-14', title: 'Voyage à Lisbonne', country: 'Portugal' }),
@@ -66,8 +66,8 @@ describe('retrospective edits (R1 UI)', () => {
   });
 
   it('renames a home chapter and an empty title removes the override', () => {
-    const named = renameHomeChapter(retro(), 'home_2026-summer', ' Été à Rouen ');
-    expect(named.homeTitles).toEqual({ 'home_2026-summer': 'Été à Rouen' });
+    const named = renameHomeChapter(retro(), 'home_2026-summer', ' Été à Springfield ');
+    expect(named.homeTitles).toEqual({ 'home_2026-summer': 'Été à Springfield' });
     expect(renameHomeChapter(named, 'home_2026-summer', '').homeTitles).toEqual({});
   });
 
@@ -80,11 +80,11 @@ describe('retrospective edits (R1 UI)', () => {
   it('chapter renames from the editor flow back into the state', () => {
     const ch = (id: string, title: string): Chapter => ({ id, title, startsAtPage: 0 });
     const before = [ch(`trip_${LIS}`, 'Voyage à Lisbonne'), ch('home_2026-summer', 'Été'), ch(`trip_${ROM}`, 'Voyage à Rome')];
-    const after = [ch(`trip_${LIS}`, 'Lisbonne !'), ch('home_2026-summer', 'Été à Rouen'), ch(`trip_${ROM}`, 'Voyage à Rome')];
+    const after = [ch(`trip_${LIS}`, 'Lisbonne !'), ch('home_2026-summer', 'Été à Springfield'), ch(`trip_${ROM}`, 'Voyage à Rome')];
     const out = applyChapterRenames(retro(), before, after);
     expect(tripOf(out, LIS)).toMatchObject({ title: 'Lisbonne !', titleSource: 'user' });
     expect(tripOf(out, ROM).titleSource).toBe('auto');
-    expect(out.homeTitles).toEqual({ 'home_2026-summer': 'Été à Rouen' });
+    expect(out.homeTitles).toEqual({ 'home_2026-summer': 'Été à Springfield' });
   });
 
   it('no rename, or a chapter that is not R1, leaves the state as it is', () => {

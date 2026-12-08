@@ -132,7 +132,7 @@ describe('year-in-review state (R1)', () => {
 
   const LIS = '2026-05-10_2026-05-14';
   const state = {
-    home: { lat: 49.44, lon: 1.1, label: 'Rouen', country: 'France', days: 200, source: 'auto' },
+    home: { lat: 46.0, lon: 2.0, label: 'Springfield', country: 'France', days: 200, source: 'auto' },
     homeGrouping: 'season',
     trips: [{ id: LIS, start: '2026-05-10', end: '2026-05-14', title: 'Voyage à Lisbonne', country: 'Portugal' }],
     homeTitles: {},
@@ -208,11 +208,11 @@ describe('year-in-review state (R1)', () => {
       method: 'PUT',
       url: `/api/books/${book.id}`,
       headers: { cookie },
-      payload: { ...laidOut, chapters: [{ id: `trip_${LIS}`, title: 'Lisbonne !', startsAtPage: 3 }, { id: 'home_2026-summer', title: 'Été à Rouen', startsAtPage: 9 }] },
+      payload: { ...laidOut, chapters: [{ id: `trip_${LIS}`, title: 'Lisbonne !', startsAtPage: 3 }, { id: 'home_2026-summer', title: 'Été à Springfield', startsAtPage: 9 }] },
     });
     expect(res.statusCode).toBe(200);
     const saved = Book.parse(res.json());
     expect(saved.retrospective?.trips[0]).toMatchObject({ title: 'Lisbonne !', titleSource: 'user' });
-    expect(saved.retrospective?.homeTitles).toEqual({ 'home_2026-summer': 'Été à Rouen' });
+    expect(saved.retrospective?.homeTitles).toEqual({ 'home_2026-summer': 'Été à Springfield' });
   });
 });

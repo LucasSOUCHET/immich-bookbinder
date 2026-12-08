@@ -71,7 +71,7 @@ const SMALL = '2026-10-03_2026-10-03';
 
 function retro(): BookRetrospective {
   return {
-    home: { lat: 49.44, lon: 1.1, label: 'Rouen', country: 'France', days: 200, source: 'auto' },
+    home: { lat: 46.0, lon: 2.0, label: 'Springfield', country: 'France', days: 200, source: 'auto' },
     homeGrouping: 'season',
     trips: [
       RetroTrip.parse({ id: LIS, start: '2026-05-10', end: '2026-05-14', title: 'Voyage à Lisbonne', country: 'Portugal' }),
@@ -91,7 +91,7 @@ const chapters: ChapterSummary[] = [
 describe('RetroChapters (R1 review panel)', () => {
   it('shows the home and every trip, folded ones with where they went', () => {
     render(<RetroChapters retrospective={retro()} chapters={chapters} onChange={vi.fn()} />);
-    expect(screen.getByText(/Home: Rouen/)).toBeInTheDocument();
+    expect(screen.getByText(/Home: Springfield/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Voyage à Lisbonne')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Voyage à Rome')).toBeInTheDocument();
     expect(screen.getByText(/In “Automne”: too few photos/)).toBeInTheDocument();
@@ -147,9 +147,9 @@ describe('RetroChapters (R1 review panel)', () => {
     const onChange = vi.fn();
     render(<RetroChapters retrospective={retro()} chapters={chapters} onChange={onChange} />);
     const input = screen.getByLabelText('Title of Printemps');
-    fireEvent.change(input, { target: { value: 'Printemps à Rouen' } });
+    fireEvent.change(input, { target: { value: 'Printemps à Springfield' } });
     fireEvent.blur(input);
-    expect(onChange.mock.calls[0]![0].homeTitles).toEqual({ 'home_2026-spring': 'Printemps à Rouen' });
+    expect(onChange.mock.calls[0]![0].homeTitles).toEqual({ 'home_2026-spring': 'Printemps à Springfield' });
     expect(onChange.mock.calls[0]![1]).toBe(false);
   });
 
