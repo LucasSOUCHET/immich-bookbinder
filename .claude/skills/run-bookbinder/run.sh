@@ -16,10 +16,11 @@ start)
   cd "$ROOT"
   corepack pnpm --filter @bookbinder/web build >"$WORK/web-build.log" 2>&1
   nohup corepack pnpm --filter @bookbinder/server exec tsx src/test/fake-immich.ts \
-    --port "$FAKE" --photos 80 --home 40 --party 12 >"$WORK/fake.log" 2>&1 &
+    --port "$FAKE" --photos 80 --home 40 --party 12 </dev/null >"$WORK/fake.log" 2>&1 &
+  # exec + every fd on the log: nothing keeps the caller's stdout open, so `run.sh start | tail` returns.
   (cd apps/server && PORT=$APP HOST=127.0.0.1 DATA_DIR="$WORK/data" SECRET_KEY=$(openssl rand -hex 32) \
     ADMIN_PASSWORD=$PASS WEB_FONTS=false LOG_LEVEL=warn \
-    nohup corepack pnpm exec tsx src/main.ts >"$WORK/server.log" 2>&1 &)
+    exec nohup corepack pnpm exec tsx src/main.ts) </dev/null >"$WORK/server.log" 2>&1 &
   wait_for "http://127.0.0.1:$APP/api/health"
   curl -sf -c "$WORK/cj" -H 'content-type: application/json' \
     -d "{\"password\":\"$PASS\"}" "http://127.0.0.1:$APP/api/auth/login" >/dev/null
