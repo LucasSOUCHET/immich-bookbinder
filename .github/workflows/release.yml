@@ -40,8 +40,6 @@ jobs:
             org.opencontainers.image.title=immich-bookbinder
             org.opencontainers.image.licenses=AGPL-3.0-only
 
-      # QEMU is only needed for the arm64 half of the build.
-      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
 
       - uses: docker/login-action@v4
@@ -50,21 +48,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # linux/arm64 is best-effort. It is built under QEMU emulation (slow), and
-      # while Playwright's chromium-headless-shell, sharp, better-sqlite3 and
-      # onnxruntime-node all publish arm64 Linux binaries, nothing runs the image
-      # on arm64 in CI. If the arm64 build starts failing or hits the job time
-      # limit, drop it from `platforms` rather than block amd64 releases.
+      # amd64 only: the arm64 build ran under QEMU emulation and took far longer
+      # than the amd64 half, for a platform this fork does not deploy on.
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          # Keep the manifest list to two platform images (no attestation
-          # manifests), which is what Dockge and older Docker clients expect.
+          # No attestation manifests, which is what Dockge and older Docker
+          # clients expect.
           provenance: false
