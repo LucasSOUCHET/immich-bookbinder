@@ -5,6 +5,7 @@ import {
   needsRefetch,
   renameHomeChapter,
   renameTrip,
+  setHome,
   setHomeGrouping,
   setTripDates,
   setTripIncluded,
@@ -103,5 +104,17 @@ describe('retrospective edits (R1 UI)', () => {
     expect(needsRefetch(r, setTripIncluded(r, LIS, false))).toBe(true);
     expect(needsRefetch(r, setTripDates(r, LIS, '2026-05-09', '2026-05-14'))).toBe(true);
     expect(needsRefetch(undefined, r)).toBe(true);
+    expect(needsRefetch(r, setHome(r, { lat: 38.72, lon: -9.14, label: 'Lisbon', country: 'Portugal', days: 5 }))).toBe(true);
+  });
+
+  it('picks a home from the options as the user’s, and hands it back to detection', () => {
+    const lisbon = { lat: 38.72, lon: -9.14, label: 'Lisbon', country: 'Portugal', days: 5 };
+    const before = retro();
+    const picked = setHome(before, lisbon);
+    expect(picked.home).toEqual({ ...lisbon, source: 'user' });
+    expect(before.home?.label).toBe('Springfield');
+    // Back to automatic: the next gather detects home again.
+    expect(setHome(picked, undefined).home).toMatchObject({ label: 'Lisbon', source: 'auto' });
+    expect(setHome(retro({ home: undefined }), undefined).home).toBeUndefined();
   });
 });

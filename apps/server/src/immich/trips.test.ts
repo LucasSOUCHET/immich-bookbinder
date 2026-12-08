@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createImmichClient } from './client.js';
 import {
   detectHome,
+  homeCandidates,
   detectTrips,
   fetchGeoPoints,
   monthsBetween,
@@ -152,6 +153,23 @@ describe('detectHome (R1)', () => {
     const p = (id: string, day: string, extra: Partial<GeoPoint>): GeoPoint => ({ id, takenAt: `${day}T12:00:00.000Z`, localDay: day, lat: 10, lon: 20, ...extra });
     expect(detectHome([p('a', '2026-01-01', { country: 'Chad' })])!.label).toBe('Chad');
     expect(detectHome([p('a', '2026-01-01', {})])!.label).toBe('10.00°, 20.00°');
+  });
+
+  it('lists home candidates by days seen, the detected home first, at most the limit', () => {
+    const orleans = FAKE_PLACES['New Orleans']!;
+    const points: GeoPoint[] = [];
+    for (let d = 1; d <= 10; d++) points.push(point(`h${d}`, `2026-04-${String(d).padStart(2, '0')}`, home));
+    for (let k = 0; k < 30; k++) points.push(point(`l${k}`, `2026-05-${12 + (k % 3)}`, lisbon, k / 5000));
+    points.push(point('n1', '2026-03-14', orleans));
+    const all = homeCandidates(points);
+    expect(all.map((c) => [c.label, c.days])).toEqual([
+      ['Austin', 10],
+      ['Lisbon', 3],
+      ['New Orleans', 1],
+    ]);
+    expect(all[0]).toEqual(detectHome(points));
+    expect(homeCandidates(points, 2).map((c) => c.label)).toEqual(['Austin', 'Lisbon']);
+    expect(homeCandidates([])).toEqual([]);
   });
 
   it('uses a home the user chose instead of the detected one', () => {

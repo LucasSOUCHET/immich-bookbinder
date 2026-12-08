@@ -2,12 +2,14 @@ import { useState } from 'react';
 import {
   renameHomeChapter,
   renameTrip,
+  setHome,
   setHomeGrouping,
   setTripDates,
   setTripIncluded,
   type BookRetrospective,
   type ChapterSummary,
   type HomeGrouping,
+  type RetroHomeOption,
 } from '@bookbinder/shared';
 import { Select } from './ui.tsx';
 import { retroYears } from '../lib/retrospective.ts';
@@ -152,6 +154,35 @@ export function RetroPicker({
 
 /* ---------- Review panel ---------- */
 
+const placeName = (h: { label: string; country?: string | undefined }): string =>
+  h.country && h.country !== h.label ? `${h.label}, ${h.country}` : h.label;
+
+/** The detected home, or a select among the gathered places once the server listed them. */
+function HomePicker({ retrospective, onPick }: { retrospective: BookRetrospective; onPick: (o: RetroHomeOption | undefined) => void }) {
+  const home = retrospective.home;
+  const same = (o: RetroHomeOption) => home !== undefined && o.lat === home.lat && o.lon === home.lon;
+  if (!retrospective.homeOptions?.length) return home ? <div className="muted small">Home: {placeName(home)}</div> : null;
+  const options = [...retrospective.homeOptions];
+  if (home && !options.some(same)) options.unshift({ lat: home.lat, lon: home.lon, label: home.label, country: home.country, days: home.days });
+  return (
+    <label className="stack" style={{ gap: 6 }}>
+      <span className="label">Home</span>
+      <Select
+        aria-label="Home"
+        value={String(Math.max(0, options.findIndex(same)))}
+        onChange={(e) => onPick(e.target.value === 'auto' ? undefined : options[Number(e.target.value)])}
+      >
+        {options.map((o, i) => (
+          <option key={`${o.lat},${o.lon}`} value={i}>
+            {placeName(o)} · {o.days} {o.days === 1 ? 'day' : 'days'}
+          </option>
+        ))}
+        {home?.source === 'user' ? <option value="auto">Detect automatically</option> : null}
+      </Select>
+    </label>
+  );
+}
+
 const FOLD_REASON = { small: 'too few photos', cap: 'too many chapters for the page count' } as const;
 
 /**
@@ -171,8 +202,6 @@ export function RetroChapters({
   const folded = new Map<string, { host: string; reason: 'small' | 'cap' }>();
   for (const ch of chapters) for (const f of ch.folded ?? []) folded.set(f.tripId, { host: ch.title, reason: f.reason });
   const homes = chapters.filter((c) => c.kind === 'home');
-  const home = retrospective.home;
-
   const apply = (edit: () => BookRetrospective, refetch: boolean) => {
     try {
       const next = edit();
@@ -185,12 +214,7 @@ export function RetroChapters({
 
   return (
     <div className="stack retro-panel" style={{ gap: 12 }}>
-      {home ? (
-        <div className="muted small">
-          Home: {home.label}
-          {home.country && home.country !== home.label ? `, ${home.country}` : ''}
-        </div>
-      ) : null}
+      <HomePicker retrospective={retrospective} onPick={(o) => apply(() => setHome(retrospective, o), true)} />
       {error ? (
         <div className="field__hint field__hint--error" role="alert">
           {error}

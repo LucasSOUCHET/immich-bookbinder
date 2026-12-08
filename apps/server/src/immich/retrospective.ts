@@ -1,6 +1,6 @@
 import { RetroTrip, tripTitleIn, type BookAsset, type BookRetrospective, type Locale, type RetroHome, type SelectionSource } from '@bookbinder/shared';
 import type { ImmichClient, ImmichMetadataSearch } from './client.js';
-import { detectHome, detectTrips, fetchGeoPoints, type TripSuggestion } from './trips.js';
+import { detectTrips, fetchGeoPoints, homeCandidates, type TripSuggestion } from './trips.js';
 
 /*
  * R1 gathering for year-in-review books. Trips are detected over every geotagged photo of the
@@ -78,13 +78,15 @@ export async function gatherRetrospective(
   // 1. Trips over every geotagged photo of the period.
   const points = await fetchGeoPoints(client, new Date(source.takenAfter), new Date(source.takenBefore));
   const userHome = previous?.home?.source === 'user' ? previous.home : undefined;
-  const detected = detectHome(points);
+  const homeOptions = homeCandidates(points);
+  const detected = homeOptions[0];
   const home: RetroHome | undefined = userHome ?? (detected ? { ...detected, source: 'auto' } : undefined);
   const fresh = points.length > 0 ? detectTrips(points, home ? { home } : {}).map((t) => retroTripFrom(t, locale)) : [];
   const trips = mergeTrips(previous?.trips ?? [], fresh);
   if (points.length === 0) warnings.push('No photo of the period has a GPS position, so no trips could be found; the chapters follow the seasons.');
   const retrospective: BookRetrospective = {
     ...(home ? { home } : {}),
+    ...(homeOptions.length > 0 ? { homeOptions } : {}),
     homeGrouping: previous?.homeGrouping ?? 'season',
     trips,
     homeTitles: previous?.homeTitles ?? {},

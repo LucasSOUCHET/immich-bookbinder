@@ -1,4 +1,4 @@
-import type { BookRetrospective, Chapter, HomeGrouping, RetroTrip } from './book.js';
+import type { BookRetrospective, Chapter, HomeGrouping, RetroHomeOption, RetroTrip } from './book.js';
 import { dateSpan, dayKeyOf, maxChaptersFor, type ChapterOptions, type ChapterPhoto, type ChapterPlan, type FoldedTrip } from './chapters.js';
 import { formatDateRangeIn, monthTitleIn, seasonTitleIn, type Locale, type Season } from './locale.js';
 
@@ -284,9 +284,17 @@ export function applyChapterRenames(retro: BookRetrospective, before: readonly C
 export function needsRefetch(before: BookRetrospective | undefined, after: BookRetrospective): boolean {
   if (!before) return true;
   const key = (r: BookRetrospective): string =>
+    (r.home ? `${r.home.lat},${r.home.lon},${r.home.source}#` : '#') +
     r.trips
       .map((t) => `${t.id}:${t.start}:${t.end}:${t.included}`)
       .sort()
       .join('|');
   return key(before) !== key(after);
+}
+
+/** Home picked by the user among the options; `undefined` hands it back to detection on the next gather. */
+export function setHome(retro: BookRetrospective, option: RetroHomeOption | undefined): BookRetrospective {
+  if (option) return { ...retro, home: { ...option, source: 'user' } };
+  if (!retro.home) return retro;
+  return { ...retro, home: { ...retro.home, source: 'auto' } };
 }

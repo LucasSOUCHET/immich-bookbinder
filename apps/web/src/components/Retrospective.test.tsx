@@ -160,4 +160,32 @@ describe('RetroChapters (R1 review panel)', () => {
     expect(onChange.mock.calls[0]![0].homeGrouping).toBe('month');
     expect(onChange.mock.calls[0]![1]).toBe(false);
   });
+
+  it('picks another home among the gathered places, which re-gathers', () => {
+    const onChange = vi.fn();
+    const options = [
+      { lat: 46.0, lon: 2.0, label: 'Springfield', country: 'France', days: 200 },
+      { lat: 38.72, lon: -9.14, label: 'Lisbonne', country: 'Portugal', days: 9 },
+    ];
+    render(<RetroChapters retrospective={{ ...retro(), homeOptions: options }} chapters={chapters} onChange={onChange} />);
+    const select = screen.getByLabelText('Home');
+    expect(select).toHaveDisplayValue(/Springfield/);
+    expect(screen.queryByRole('option', { name: /Detect automatically/ })).toBeNull();
+    fireEvent.change(select, { target: { value: '1' } });
+    const [next, refetch] = onChange.mock.calls[0]!;
+    expect(next.home).toEqual({ ...options[1], source: 'user' });
+    expect(refetch).toBe(true);
+  });
+
+  it('offers to detect the home again once the user picked one', () => {
+    const onChange = vi.fn();
+    const lisbon = { lat: 38.72, lon: -9.14, label: 'Lisbonne', country: 'Portugal', days: 9 };
+    const r = { ...retro(), home: { ...lisbon, source: 'user' as const }, homeOptions: [{ lat: 46.0, lon: 2.0, label: 'Springfield', country: 'France', days: 200 }, lisbon] };
+    render(<RetroChapters retrospective={r} chapters={chapters} onChange={onChange} />);
+    expect(screen.getByLabelText('Home')).toHaveDisplayValue(/Lisbonne/);
+    fireEvent.change(screen.getByLabelText('Home'), { target: { value: 'auto' } });
+    const [next, refetch] = onChange.mock.calls[0]!;
+    expect(next.home).toMatchObject({ label: 'Lisbonne', source: 'auto' });
+    expect(refetch).toBe(true);
+  });
 });

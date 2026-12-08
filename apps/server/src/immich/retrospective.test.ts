@@ -77,6 +77,9 @@ describe('gatherAssets retrospective source (R1)', () => {
     const res = await gatherAssets(client, rules({ keyPersonIds: ['person-kevin'], secondaryPersonIds: ['person-sam'] }), { locale: 'fr' });
     const retro = res.retrospective!;
     expect(retro.home).toMatchObject({ label: 'Austin', source: 'auto' });
+    // The places the user can pick as home instead, the detected one first.
+    expect(retro.homeOptions?.[0]).toMatchObject({ label: 'Austin', lat: retro.home!.lat, lon: retro.home!.lon });
+    expect(retro.homeOptions?.some((o) => o.country === 'Portugal')).toBe(true);
     expect(retro.trips.map((t) => [t.start, t.end])).toEqual([
       ['2026-03-14', '2026-03-15'],
       ['2026-05-12', '2026-05-14'],
@@ -111,5 +114,18 @@ describe('gatherAssets retrospective source (R1)', () => {
     expect(again.retrospective!.trips.find((t) => t.start === '2026-05-12')!.title).toBe('Portugal en famille');
     expect(again.assets.every((a) => a.people.some((p) => p.id === 'person-kevin'))).toBe(true);
     expect(again.warnings.some((w) => w.includes('person-nobody'))).toBe(true);
+  });
+
+  it('keeps a home the user picked and finds the trips around it', async () => {
+    const client = createImmichClient({ url: immich.url, apiKey: 'test-api-key-1234' });
+    const first = await gatherAssets(client, rules({ keyPersonIds: ['person-kevin'] }), { locale: 'fr' });
+    // Lisbon and Sintra are one 30 km cluster.
+    const lisbon = first.retrospective!.homeOptions!.find((o) => o.country === 'Portugal')!;
+    const picked = { ...first.retrospective!, home: { ...lisbon, source: 'user' as const } };
+    const again = await gatherAssets(client, rules({ keyPersonIds: ['person-kevin'] }), { retrospective: picked, locale: 'fr' });
+    expect(again.retrospective!.home).toMatchObject({ label: lisbon.label, source: 'user' });
+    // Lisbon is home now, so May is no longer a trip; the options still offer Austin back.
+    expect(again.retrospective!.trips.some((t) => t.start === '2026-05-12')).toBe(false);
+    expect(again.retrospective!.homeOptions?.[0]?.label).toBe('Austin');
   });
 });

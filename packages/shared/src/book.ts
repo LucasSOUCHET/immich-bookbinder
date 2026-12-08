@@ -58,6 +58,10 @@ export const RetroHome = z.object({
 });
 export type RetroHome = z.infer<typeof RetroHome>;
 
+/** R1: a place the user can pick as home instead (a 30 km cluster of the period's photos). */
+export const RetroHomeOption = RetroHome.omit({ source: true });
+export type RetroHomeOption = z.infer<typeof RetroHomeOption>;
+
 /**
  * R1 per-book state of a year-in-review book. Persisted rather than recomputed because trips are
  * needed before gathering (trip scenery), detection needs every geotagged photo of the period, and
@@ -65,6 +69,8 @@ export type RetroHome = z.infer<typeof RetroHome>;
  */
 export const BookRetrospective = z.object({
   home: RetroHome.optional(),
+  /** Places seen on the most days, the detected home first; refreshed by every gather. */
+  homeOptions: z.array(RetroHomeOption).optional(),
   homeGrouping: HomeGrouping.default('season'),
   trips: z.array(RetroTrip).default([]),
   /** User titles of home chapters, keyed by chapter id. */

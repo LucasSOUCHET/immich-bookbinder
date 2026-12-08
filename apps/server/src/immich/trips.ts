@@ -141,27 +141,28 @@ export function tripTitle(places: readonly TripPlaceSuggestion[]): string {
   return `${names[0]}, ${names[1]} & ${names.length - 2} more places`;
 }
 
+/** Home candidates: 30 km clusters by distinct days seen (ties: more photos), at most `limit`. */
+export function homeCandidates(points: readonly GeoPoint[], limit = 6): HomeSuggestion[] {
+  if (points.length === 0) return [];
+  return clusterByDistance(points, (p) => [p.lat, p.lon], 30)
+    .map((c) => ({ c, days: new Set(c.items.map((p) => p.localDay)).size }))
+    .sort((a, b) => b.days - a.days || b.c.items.length - a.c.items.length)
+    .slice(0, limit)
+    .map(({ c, days }) => {
+      const country = mostCommon(c.items.map((p) => p.country));
+      return {
+        lat: c.lat,
+        lon: c.lon,
+        label: mostCommon(c.items.map((p) => p.city)) ?? country ?? `${c.lat.toFixed(2)}°, ${c.lon.toFixed(2)}°`,
+        ...(country ? { country } : {}),
+        days,
+      };
+    });
+}
+
 /** Home: the 30 km cluster seen on the most distinct days (ties: the one with more photos). */
 export function detectHome(points: readonly GeoPoint[]): HomeSuggestion | undefined {
-  if (points.length === 0) return undefined;
-  const clusters = clusterByDistance(points, (p) => [p.lat, p.lon], 30);
-  let home = clusters[0]!;
-  let homeDays = -1;
-  for (const c of clusters) {
-    const days = new Set(c.items.map((p) => p.localDay)).size;
-    if (days > homeDays || (days === homeDays && c.items.length > home.items.length)) {
-      home = c;
-      homeDays = days;
-    }
-  }
-  const country = mostCommon(home.items.map((p) => p.country));
-  return {
-    lat: home.lat,
-    lon: home.lon,
-    label: mostCommon(home.items.map((p) => p.city)) ?? country ?? `${home.lat.toFixed(2)}°, ${home.lon.toFixed(2)}°`,
-    ...(country ? { country } : {}),
-    days: homeDays,
-  };
+  return homeCandidates(points, 1)[0];
 }
 
 /** Home is the cluster seen on the most distinct days; trips are runs of days spent mostly elsewhere. */
