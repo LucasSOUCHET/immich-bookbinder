@@ -61,6 +61,21 @@ RUN pnpm generate:immich && pnpm generate:lulu && pnpm -r build
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm --filter @bookbinder/server deploy --prod /out/server --store-dir /pnpm/store
 
+# Drop what never runs in production from the pruned tree (~50 MB): source maps,
+# TypeScript sources and declarations, READMEs and changelogs (LICENSE files
+# stay), better-sqlite3's C sources and the prebuilt addons of other platforms,
+# and pdf-lib's UMD/ESM/TS copies (Node loads its "main", cjs/).
+ARG TARGETARCH
+RUN cd /out/server/node_modules/.pnpm \
+    && find . -type f \( -name '*.map' -o -name '*.ts' -o -name '*.mts' -o -name '*.cts' \
+         -o -iname 'readme*' -o -iname 'changelog*' -o -iname 'history.md' \) -delete \
+    && arch=$([ "${TARGETARCH:-amd64}" = arm64 ] && echo arm64 || echo x64) \
+    && for d in better-sqlite3@*/node_modules/better-sqlite3; do \
+         rm -rf "$d/deps" "$d/src"; \
+         find "$d/prebuilds" -type f ! -name "linux-$arch.node" -delete; \
+       done \
+    && for d in pdf-lib@*/node_modules/pdf-lib; do rm -rf "$d/dist" "$d/es" "$d/src" "$d/ts3.4"; done
+
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
 ARG PLAYWRIGHT_VERSION
@@ -80,9 +95,19 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # `--with-deps` runs apt-get update/install for the shared libraries and fonts
 # Chromium needs on Debian bookworm, which is why this runs as root. The npx
 # cache and apt lists are removed in the same layer to keep it small.
+#
+# --with-deps also installs xvfb, which pulls Mesa, LLVM and z3 (~170 MB); the
+# headless shell never opens a display, so purge it with its auto-installed
+# dependencies. Playwright's ffmpeg is only for video recording. npm, npx,
+# corepack and yarn are only needed for this step: the server runs on bare node.
 RUN npx --yes playwright@${PLAYWRIGHT_VERSION} install --with-deps chromium-headless-shell \
+    && apt-get purge -y --auto-remove xvfb \
+    && rm -rf /ms-playwright/ffmpeg-* \
     && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /root/.npm /root/.cache /tmp/*
+    && rm -rf /var/lib/apt/lists/* /root/.npm /root/.cache /tmp/* \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+         /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+         /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 # node images already ship a "node" user with uid/gid 1000. Rename it instead of
 # adding a second uid-1000 account, so a bind-mounted ./data on the host ends up
