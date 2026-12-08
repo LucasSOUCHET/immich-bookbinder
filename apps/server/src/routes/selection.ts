@@ -1,4 +1,4 @@
-import { DecisionsInput, Id, SelectionRules, StartSelectionInput, isPicked, planChapters, targetPhotosFor, type ChapterSummary, type Locale, type SelectionView } from '@bookbinder/shared';
+import { type BookRetrospective, DecisionsInput, Id, SelectionRules, StartSelectionInput, isPicked, planChapters, targetPhotosFor, type ChapterSummary, type Locale, type SelectionView } from '@bookbinder/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -19,7 +19,7 @@ function zodMessage(err: z.ZodError): string {
 export const selectionRoutes: FastifyPluginAsync = async (app) => {
   const store = app.books;
 
-  function view(bookId: string, rules: SelectionRules | undefined, locale: Locale = 'en'): SelectionView {
+  function view(bookId: string, rules: SelectionRules | undefined, locale: Locale = 'en', retrospective?: BookRetrospective): SelectionView {
     const assets = store.assets(bookId);
     const byId = app.candidates.map(bookId);
     // Chronological order follows the stored asset order; anything unknown to the asset list goes last.
@@ -27,11 +27,15 @@ export const selectionRoutes: FastifyPluginAsync = async (app) => {
     const seen = new Set(ordered.map((c) => c.assetId));
     for (const c of byId.values()) if (!seen.has(c.assetId)) ordered.push(c);
     const targetPages = rules?.targetPages ?? 48;
-    const plan = planChapters(assets, { mode: rules?.chapters ?? 'auto', targetPages, locale });
+    const plan = planChapters(assets, { mode: rules?.chapters ?? 'auto', targetPages, locale, retrospective });
     const chapters: ChapterSummary[] = plan.map((c) => ({
       id: c.id,
       title: c.title,
       subtitle: c.subtitle,
+      ...(c.kind ? { kind: c.kind } : {}),
+      ...(c.tripId ? { tripId: c.tripId } : {}),
+      ...(c.titleSource ? { titleSource: c.titleSource } : {}),
+      ...(c.folded ? { folded: c.folded } : {}),
       total: c.photoIds.length,
       picked: c.photoIds.filter((id) => {
         const cand = byId.get(id);
@@ -48,7 +52,7 @@ export const selectionRoutes: FastifyPluginAsync = async (app) => {
     if (!params.success) return reply.badRequest('Invalid book id');
     const book = store.get(params.data.id);
     if (!book) return reply.notFound('Book not found');
-    return view(book.id, book.rules, book.locale);
+    return view(book.id, book.rules, book.locale, book.retrospective);
   });
 
   app.post('/api/books/:id/selection/runs', async (request, reply) => {
@@ -91,7 +95,7 @@ export const selectionRoutes: FastifyPluginAsync = async (app) => {
     }
     const changed = app.candidates.setDecisions(book.id, body.data.decisions);
     if (changed.length === 0) return reply.notFound('None of those photos belong to this selection');
-    return view(book.id, book.rules, book.locale);
+    return view(book.id, book.rules, book.locale, book.retrospective);
   });
 
   /** M8: resets every manual keep/remove of the book to the automatic decision. */
@@ -104,6 +108,6 @@ export const selectionRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(409).send({ statusCode: 409, error: 'Conflict', message: 'A selection run is in progress; wait for it to finish.' });
     }
     app.candidates.resetDecisions(book.id);
-    return view(book.id, book.rules, book.locale);
+    return view(book.id, book.rules, book.locale, book.retrospective);
   });
 };

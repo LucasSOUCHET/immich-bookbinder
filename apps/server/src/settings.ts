@@ -218,7 +218,7 @@ export class SettingsStore {
   /** The UI locale of the admin app (M8); stored, default 'en'. */
   getUiLocale(): Locale {
     const raw = this.get(SettingKeys.uiLocale);
-    return raw === 'de' ? 'de' : DEFAULT_LOCALE;
+    return raw === 'de' || raw === 'fr' ? raw : DEFAULT_LOCALE;
   }
 
   setUiLocale(locale: Locale): void {

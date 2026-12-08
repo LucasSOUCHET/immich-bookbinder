@@ -14,6 +14,64 @@ export type BBox = z.infer<typeof BBox>;
 export const TripPlace = z.object({ name: z.string().min(1), bbox: BBox });
 export type TripPlace = z.infer<typeof TripPlace>;
 
+/** A calendar day, YYYY-MM-DD (local to where the photo was taken). */
+export const IsoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** Who set a generated value last: the planner ('auto') or the user, whose edits survive re-runs. */
+export const ValueSource = z.enum(['auto', 'user']);
+export type ValueSource = z.infer<typeof ValueSource>;
+
+/** R1: how home time is grouped into chapters. */
+export const HomeGrouping = z.enum(['season', 'month']);
+export type HomeGrouping = z.infer<typeof HomeGrouping>;
+
+/** R1: one detected trip of a year-in-review book, with the user's edits. */
+export const RetroTrip = z.object({
+  /** `${start}_${end}` of the detection that created it; stable across re-runs. */
+  id: Id,
+  start: IsoDay,
+  end: IsoDay,
+  /** Set when the user nudged the dates; a re-gather keeps them. */
+  datesSource: ValueSource.default('auto'),
+  places: z.array(TripPlace.extend({ count: z.number().int().nonnegative().default(0) })).default([]),
+  /** Country of most of the trip's photos, when one dominates. */
+  country: z.string().optional(),
+  title: z.string().min(1),
+  titleSource: ValueSource.default('auto'),
+  subtitle: z.string().optional(),
+  subtitleSource: ValueSource.optional(),
+  /** False = folded back into home time. */
+  included: z.boolean().default(true),
+  includedSource: ValueSource.default('auto'),
+});
+export type RetroTrip = z.infer<typeof RetroTrip>;
+
+/** R1: where "home" is; trips are the days spent mostly farther than 60 km from it. */
+export const RetroHome = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  label: z.string(),
+  country: z.string().optional(),
+  /** Distinct days with photos at home in the period. */
+  days: z.number().int().nonnegative().default(0),
+  source: ValueSource.default('auto'),
+});
+export type RetroHome = z.infer<typeof RetroHome>;
+
+/**
+ * R1 per-book state of a year-in-review book. Persisted rather than recomputed because trips are
+ * needed before gathering (trip scenery), detection needs every geotagged photo of the period, and
+ * the user edits trips and titles.
+ */
+export const BookRetrospective = z.object({
+  home: RetroHome.optional(),
+  homeGrouping: HomeGrouping.default('season'),
+  trips: z.array(RetroTrip).default([]),
+  /** User titles of home chapters, keyed by chapter id. */
+  homeTitles: z.record(z.string(), z.string()).default({}),
+});
+export type BookRetrospective = z.infer<typeof BookRetrospective>;
+
 /** Which photos feed a book. Several sources are unioned, then filters apply. */
 export const SelectionSource = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('album'), albumIds: z.array(Id).min(1) }),
@@ -41,6 +99,19 @@ export const SelectionSource = z.discriminatedUnion('kind', [
     query: z.string().min(1),
     exampleAssetIds: z.array(Id).max(10).default([]),
     limit: z.number().int().min(10).max(1000).default(200),
+  }),
+  /**
+   * R1 year in review: every photo of the period showing a key or a secondary person, plus
+   * person-less photos taken during trips (`tripScenery`). Key people are featured.
+   */
+  z.object({
+    kind: z.literal('retrospective'),
+    takenAfter: z.iso.datetime(),
+    takenBefore: z.iso.datetime(),
+    keyPersonIds: z.array(Id).min(1),
+    secondaryPersonIds: z.array(Id).default([]),
+    /** Also take photos with no recognised person, but only on trip days (landscapes, food, signs). */
+    tripScenery: z.boolean().default(true),
   }),
 ]);
 export type SelectionSource = z.infer<typeof SelectionSource>;
@@ -84,6 +155,8 @@ export const SelectionRules = z.object({
   sources: z.array(SelectionSource).min(1),
   /** People who must appear at least once and get a scoring boost. */
   featuredPersonIds: z.array(Id).default([]),
+  /** R1: people who fill the book out: a smaller boost than featured people and no guarantee. */
+  secondaryPersonIds: z.array(Id).default([]),
   includeFavoritesAlways: z.boolean().default(true),
   collapseNearDuplicates: z.boolean().default(true),
   skipBlurry: z.boolean().default(true),
@@ -231,6 +304,8 @@ export const Book = z.object({
   luluProduct: LuluProduct.default(() => LuluProduct.parse({})),
   status: BookStatus.default('draft'),
   rules: SelectionRules.optional(),
+  /** R1: trips, home and title edits of a year-in-review book (`retrospective` source). */
+  retrospective: BookRetrospective.optional(),
   chapters: z.array(Chapter).default([]),
   pages: z.array(Page).default([]),
   /** Created by the layout when absent (M4); only Lulu formats render it. */
@@ -394,6 +469,12 @@ export const ChapterSummary = z.object({
   subtitle: z.string(),
   total: z.number().int().nonnegative(),
   picked: z.number().int().nonnegative(),
+  /** R1: a trip or a run of home time (year-in-review books only). */
+  kind: z.enum(['trip', 'home']).optional(),
+  tripId: z.string().optional(),
+  titleSource: ValueSource.optional(),
+  /** R1: trips folded into this chapter, and why. */
+  folded: z.array(z.object({ tripId: z.string(), title: z.string(), reason: z.enum(['small', 'cap']) })).optional(),
 });
 export type ChapterSummary = z.infer<typeof ChapterSummary>;
 

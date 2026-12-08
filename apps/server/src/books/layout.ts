@@ -48,6 +48,7 @@ export async function layoutBook(
 
   const warnings: string[] = [];
   let assets = deps.store.assets(book.id);
+  let retrospective = book.retrospective;
   if (opts.refetch || assets.length === 0) {
     const client = deps.client();
     if (!client)
@@ -55,8 +56,9 @@ export async function layoutBook(
         'Immich is not configured. Save a server URL and API key in Settings first.',
         409,
       );
-    const gathered = await gatherAssets(client, book.rules);
+    const gathered = await gatherAssets(client, book.rules, { retrospective, locale: book.locale });
     warnings.push(...gathered.warnings);
+    retrospective = gathered.retrospective ?? retrospective;
     assets = gathered.assets;
     deps.store.replaceAssets(book.id, assets);
     deps.candidates.prune(
@@ -90,7 +92,7 @@ export async function layoutBook(
   const openedByHand = new Set(custom.filter((p) => p.chapterId && isOpenerTemplate(p.templateId)).map((p) => p.chapterId!));
 
   // Chapters are planned over every gathered photo (as the picker did), then only picked photos keep them.
-  const plan = planChapters(assets, { mode: book.rules.chapters, targetPages: book.rules.targetPages, locale: book.locale });
+  const plan = planChapters(assets, { mode: book.rules.chapters, targetPages: book.rules.targetPages, locale: book.locale, retrospective });
   const chapterOf = chapterIndex(plan);
   const result = paginate(
     photos
@@ -129,7 +131,7 @@ export async function layoutBook(
 
   // The cover is created once; later layouts keep the user's cover choices.
   const cover = book.cover ?? (formatHasCover(format) ? defaultCover(book, format, pages, assets, candidates) : undefined);
-  const saved = deps.store.save({ ...book, pages, chapters, status: 'editing', ...(cover ? { cover } : {}) });
+  const saved = deps.store.save({ ...book, pages, chapters, status: 'editing', ...(cover ? { cover } : {}), ...(retrospective ? { retrospective } : {}) });
   return { book: saved, assets, warnings };
 }
 

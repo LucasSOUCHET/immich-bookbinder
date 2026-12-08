@@ -51,6 +51,18 @@ export interface DetectOptions {
   minPhotosSingleDay?: number;
   /** Photo-less days a trip may span (default 2). */
   maxGapDays?: number;
+  /** R1: a home the user chose; detected from the points otherwise. */
+  home?: { lat: number; lon: number } | undefined;
+}
+
+export interface HomeSuggestion {
+  lat: number;
+  lon: number;
+  /** Most common city of the home cluster, else its country. */
+  label: string;
+  country?: string | undefined;
+  /** Distinct days with photos at home. */
+  days: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -129,15 +141,9 @@ export function tripTitle(places: readonly TripPlaceSuggestion[]): string {
   return `${names[0]}, ${names[1]} & ${names.length - 2} more places`;
 }
 
-/** Home is the cluster seen on the most distinct days; trips are runs of days spent mostly elsewhere. */
-export function detectTrips(points: readonly GeoPoint[], opts: DetectOptions = {}): TripSuggestion[] {
-  const homeRadiusKm = opts.homeRadiusKm ?? 60;
-  const placeKm = opts.placeKm ?? 25;
-  const minDays = opts.minDays ?? 2;
-  const minPhotosSingleDay = opts.minPhotosSingleDay ?? 30;
-  const maxGapDays = opts.maxGapDays ?? 2;
-  if (points.length === 0) return [];
-
+/** Home: the 30 km cluster seen on the most distinct days (ties: the one with more photos). */
+export function detectHome(points: readonly GeoPoint[]): HomeSuggestion | undefined {
+  if (points.length === 0) return undefined;
   const clusters = clusterByDistance(points, (p) => [p.lat, p.lon], 30);
   let home = clusters[0]!;
   let homeDays = -1;
@@ -148,6 +154,25 @@ export function detectTrips(points: readonly GeoPoint[], opts: DetectOptions = {
       homeDays = days;
     }
   }
+  const country = mostCommon(home.items.map((p) => p.country));
+  return {
+    lat: home.lat,
+    lon: home.lon,
+    label: mostCommon(home.items.map((p) => p.city)) ?? country ?? `${home.lat.toFixed(2)}°, ${home.lon.toFixed(2)}°`,
+    ...(country ? { country } : {}),
+    days: homeDays,
+  };
+}
+
+/** Home is the cluster seen on the most distinct days; trips are runs of days spent mostly elsewhere. */
+export function detectTrips(points: readonly GeoPoint[], opts: DetectOptions = {}): TripSuggestion[] {
+  const homeRadiusKm = opts.homeRadiusKm ?? 60;
+  const placeKm = opts.placeKm ?? 25;
+  const minDays = opts.minDays ?? 2;
+  const minPhotosSingleDay = opts.minPhotosSingleDay ?? 30;
+  const maxGapDays = opts.maxGapDays ?? 2;
+  if (points.length === 0) return [];
+  const home = opts.home ?? detectHome(points)!;
   const away = (p: GeoPoint): boolean => haversineKm(p.lat, p.lon, home.lat, home.lon) > homeRadiusKm;
 
   const byDay = new Map<string, GeoPoint[]>();

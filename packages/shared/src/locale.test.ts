@@ -16,7 +16,9 @@ describe('locale', () => {
     expect(normalizeLocale('de-DE')).toBe('de');
     expect(normalizeLocale('de-AT')).toBe('de');
     expect(normalizeLocale('en-US')).toBe('en');
-    expect(normalizeLocale('fr-FR')).toBe('en');
+    expect(normalizeLocale('fr-FR')).toBe('fr');
+    expect(normalizeLocale('fr')).toBe('fr');
+    expect(normalizeLocale('es-ES')).toBe('en');
     expect(normalizeLocale(undefined)).toBe('en');
   });
 
@@ -57,5 +59,14 @@ describe('locale', () => {
     expect(photographsLabelIn('en', 182)).toBe('182 photographs');
     expect(photographsLabelIn('de', 182)).toBe('182 Fotografien');
     expect(photographsLabelIn('de', 1)).toBe('1 Fotografie');
+  });
+
+  it('speaks French (fr)', () => {
+    expect(formatDateRangeIn('fr', '2026-05-12T10:00:00Z', '2026-05-12T18:00:00Z')).toBe('12 mai 2026');
+    expect(formatDateRangeIn('fr', '2026-05-12T00:00:00Z', '2026-05-21T00:00:00Z')).toBe('12–21 mai 2026');
+    expect(dayChapterTitleIn('fr', 3, undefined)).toBe('Jour 3');
+    expect(dayChapterTitleIn('fr', 3, 4)).toBe('Jours 3–4');
+    expect(photographsLabelIn('fr', 1)).toBe('1 photographie');
+    expect(photographsLabelIn('fr', 182)).toBe('182 photographies');
   });
 });

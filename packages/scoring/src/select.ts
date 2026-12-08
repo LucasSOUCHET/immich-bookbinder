@@ -1,7 +1,7 @@
-import type { BookAsset, Candidate, Decision, FaceBox, ImageMetrics, Locale, Reason, SelectionRules, SelectionSummary } from '@bookbinder/shared';
+import type { BookAsset, BookRetrospective, Candidate, Decision, FaceBox, ImageMetrics, Locale, Reason, SelectionRules, SelectionSummary } from '@bookbinder/shared';
 import { chapterIndex, planChapters, targetPhotosFor, type ChapterPlan } from '@bookbinder/shared';
 import { clusterNearDuplicates } from './cluster.js';
-import { dayOf, pickPhotos, type PickItem } from './pick.js';
+import { SCENERY_QUOTA, dayOf, pickPhotos, type PickItem } from './pick.js';
 import { isBlurry, median, scoreCandidate, sharpnessScore } from './score.js';
 
 export interface SelectionInput {
@@ -21,6 +21,8 @@ export interface SelectionOptions {
   targetPhotos?: number | undefined;
   /** Locale of the printed book (M8): chapter titles in explanations. */
   locale?: Locale | undefined;
+  /** R1: trips, home and title edits of a year-in-review book. */
+  retrospective?: BookRetrospective | undefined;
 }
 
 export interface SelectionResult {
@@ -38,16 +40,17 @@ const fmt = (score: number): string => (score * 10).toFixed(1);
  */
 export function buildSelection(inputs: readonly SelectionInput[], opts: SelectionOptions): SelectionResult {
   const rules = opts.rules;
-  const chapters = planChapters(inputs.map((i) => i.asset), { mode: rules.chapters, targetPages: rules.targetPages, locale: opts.locale });
+  const chapters = planChapters(inputs.map((i) => i.asset), { mode: rules.chapters, targetPages: rules.targetPages, locale: opts.locale, retrospective: opts.retrospective });
   const chapterOf = chapterIndex(chapters);
   const target = Math.max(1, opts.targetPhotos ?? targetPhotosFor(rules.targetPages, chapters.length));
   const featured = new Set(rules.featuredPersonIds);
+  const secondary = new Set(rules.secondaryPersonIds);
   const medianVar = median(inputs.filter((i) => i.metrics).map((i) => i.metrics!.laplacianVar));
 
   const scored = inputs.map((input) => {
     const scores = scoreCandidate(
       input.metrics,
-      { people: input.asset.people, faces: input.faces, featuredPersonIds: featured },
+      { people: input.asset.people, faces: input.faces, featuredPersonIds: featured, secondaryPersonIds: secondary },
       rules.weights,
       { isFavorite: input.asset.isFavorite, rating: input.asset.rating },
     );
@@ -84,7 +87,8 @@ export function buildSelection(inputs: readonly SelectionInput[], opts: Selectio
       score: s.scores.composite,
       takenAt: s.input.asset.takenAt,
       place: s.input.asset.city,
-      chapter: chapter ? { id: chapter.id, title: chapter.title } : undefined,
+      chapter: chapter ? { id: chapter.id, title: chapter.title, kind: chapter.kind } : undefined,
+      scenery: s.input.asset.people.length === 0 && !(s.input.faces?.length),
       isFavorite: s.input.asset.isFavorite,
       personIds: s.input.asset.people.map((p) => p.id),
       eligible: (c?.rank ?? 0) === 0 && !(rules.skipBlurry && s.blurry) && !s.uncaptioned,
@@ -100,6 +104,7 @@ export function buildSelection(inputs: readonly SelectionInput[], opts: Selectio
     featuredPersonIds: rules.featuredPersonIds,
     forcedIn,
     forcedOut,
+    sceneryQuota: rules.chapters === 'retrospective' ? SCENERY_QUOTA : undefined,
   });
 
   const candidates: Candidate[] = scored.map((s) => {

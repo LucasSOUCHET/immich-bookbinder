@@ -36,19 +36,24 @@ export interface PeopleInput {
   /** Face boxes when fetched; refine size and placement. */
   faces?: ReadonlyArray<FaceBox> | undefined;
   featuredPersonIds: ReadonlySet<string>;
+  /** R1: people who fill the book out; a smaller boost than featured people. */
+  secondaryPersonIds?: ReadonlySet<string> | undefined;
 }
 
 /**
  * 0.45 when nobody is in the shot (neutral, so scenery is not punished by the people weight),
- * higher for named and featured people, adjusted by face size, centrality and cut-off faces.
+ * higher for named people, secondary people (0.82, R1) and featured people (0.9), adjusted by face
+ * size, centrality and cut-off faces.
  */
 export function peopleScore(input: PeopleInput): number {
   const { people, faces, featuredPersonIds } = input;
+  const secondary = input.secondaryPersonIds ?? new Set<string>();
   const faceCount = faces?.length ?? 0;
   if (faceCount === 0 && people.length === 0) return 0.45;
   const hasFeatured = people.some((p) => featuredPersonIds.has(p.id)) || (faces?.some((f) => f.personId !== undefined && featuredPersonIds.has(f.personId)) ?? false);
   const named = people.filter((p) => p.name.trim().length > 0).length;
-  let base = hasFeatured ? 0.9 : named > 0 ? 0.75 : 0.6;
+  const hasSecondary = people.some((p) => secondary.has(p.id)) || (faces?.some((f) => f.personId !== undefined && secondary.has(f.personId)) ?? false);
+  let base = hasFeatured ? 0.9 : hasSecondary ? 0.82 : named > 0 ? 0.75 : 0.6;
   if (faces && faces.length > 0) {
     let largest = faces[0]!;
     for (const f of faces) if (f.w * f.h > largest.w * largest.h) largest = f;

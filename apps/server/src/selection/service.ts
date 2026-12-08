@@ -165,9 +165,15 @@ export class SelectionService {
 
       // 1. Gather
       let assets = this.deps.store.assets(book.id);
+      let retrospective = book.retrospective;
       if (opts.refetch || assets.length === 0) {
-        const gathered = await gatherAssets(client, book.rules);
+        const gathered = await gatherAssets(client, book.rules, { retrospective: book.retrospective, locale: book.locale });
         warnings.push(...gathered.warnings);
+        // R1: refreshed trips and home are part of the book.
+        if (gathered.retrospective) {
+          retrospective = gathered.retrospective;
+          this.deps.store.save({ ...(this.deps.store.get(book.id) ?? book), retrospective });
+        }
         assets = gathered.assets;
         this.deps.store.replaceAssets(book.id, assets);
         this.deps.candidates.prune(book.id, assets.map((a) => a.id));
@@ -221,7 +227,7 @@ export class SelectionService {
       };
       // 3. Faces for a shortlist: the strongest candidates that show people and have no boxes yet.
       // The preliminary pass also fixes the target (chapters reserve opener pages).
-      const preliminary = buildSelection(assets.map((a) => inputFor(a)), { rules: book.rules, locale: book.locale });
+      const preliminary = buildSelection(assets.map((a) => inputFor(a)), { rules: book.rules, locale: book.locale, retrospective });
       const targetPhotos = preliminary.summary.targetPhotos;
       const ranked = [...preliminary.candidates].sort((a, b) => b.scores.composite - a.scores.composite);
       const shortlistSize = Math.min(ranked.length, Math.max(60, targetPhotos * 2));
@@ -256,7 +262,7 @@ export class SelectionService {
 
       // 4. Score, cluster, pick
       this.update(id, { phase: 'pick', total: assets.length, done: assets.length });
-      const result = buildSelection(assets.map((a) => inputFor(a, faces.get(a.id))), { rules: book.rules, locale: book.locale });
+      const result = buildSelection(assets.map((a) => inputFor(a, faces.get(a.id))), { rules: book.rules, locale: book.locale, retrospective });
       this.deps.candidates.replace(book.id, result.candidates);
       const latest = this.deps.store.get(book.id);
       if (latest && latest.status === 'draft') this.deps.store.save({ ...latest, status: 'selecting' });

@@ -7,6 +7,8 @@ import { PT_PER_IN, PX_PER_IN } from '@bookbinder/shared';
 import { COLOPHON_TEMPLATE_ID, DEFAULT_TEXT_STYLE, QR_QUIET_ZONE, encodeQr, cropImageStyle, getTemplate, pagePx, pageSlots, planMap, qrPath, slotToPx, type MapPoint } from '@bookbinder/layout';
 import { autoCaption, photographsLabel } from './captions.js';
 
+const QR_LABELS: Record<Locale, string> = { en: 'See this book online', de: 'Dieses Buch online ansehen', fr: 'Voir ce livre en ligne' };
+
 /** A chapter as the opener pages need it. */
 export interface ChapterMeta {
   title: string;
@@ -210,7 +212,7 @@ export function textFor(template: Template, slot: SlotSpec, content: SlotContent
     return '';
   }
   if (template.id === COLOPHON_TEMPLATE_ID) {
-    if (slot.id === 'qr-label') return meta.shareUrl ? (locale === 'de' ? 'Dieses Buch online ansehen' : 'See this book online') : '';
+    if (slot.id === 'qr-label') return meta.shareUrl ? QR_LABELS[locale] : '';
     if (slot.id === 'qr-url') return meta.shareUrl ? displayUrl(meta.shareUrl) : '';
     if (slot.id === 'credits') return [meta.title, photographsLabel(meta.photoCount, locale), 'made with immich-bookbinder'].filter(Boolean).join(' · ');
     if (slot.id === 'date') return meta.dateRange;

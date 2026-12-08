@@ -9,7 +9,7 @@ export interface PickItem {
   /** City or other place label used for the (weak) place-spread penalty when there are no chapters. */
   place?: string | undefined;
   /** Chapter of the book's plan; chapters get highlight budgets like days do. */
-  chapter?: { id: string; title: string } | undefined;
+  chapter?: { id: string; title: string; kind?: 'trip' | 'home' | undefined } | undefined;
   isFavorite: boolean;
   personIds: readonly string[];
   /** False for burst losers and blurry photos: they are never picked automatically. */
@@ -17,7 +17,12 @@ export interface PickItem {
   /** 16-hex pHash/dHash (M8): photos whose two hashes both sit close to an already chosen photo count as the same scene. */
   phash?: string | undefined;
   dhash?: string | undefined;
+  /** R1: no recognised person in the shot (landscape, food, sign). */
+  scenery?: boolean | undefined;
 }
+
+/** R1: past this share of a trip chapter's picks, person-less photos pay an extra penalty. */
+export const SCENERY_QUOTA = 0.35;
 
 export interface PickOptions {
   target: number;
@@ -40,6 +45,11 @@ export interface PickOptions {
   scenePhash?: number | undefined;
   /** dHash distance at or below which two photos can be the same scene (default 8). */
   sceneDhash?: number | undefined;
+  /**
+   * R1: largest share of person-less photos among a trip chapter's picks before they pay an extra
+   * penalty (SCENERY_QUOTA in year-in-review books). Undefined = no quota.
+   */
+  sceneryQuota?: number | undefined;
 }
 
 export interface PickDecision {
@@ -100,6 +110,7 @@ export function pickPhotos(items: readonly PickItem[], opts: PickOptions): PickR
   const picksHour = new Map<string, number>();
   const picksPlace = new Map<string, number>();
   const picksChapter = new Map<string, number>();
+  const sceneryChapter = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string, by = 1): void => {
     m.set(k, (m.get(k) ?? 0) + by);
   };
@@ -110,6 +121,7 @@ export function pickPhotos(items: readonly PickItem[], opts: PickOptions): PickR
     bump(picksHour, hourOf(item.takenAt));
     if (item.place) bump(picksPlace, item.place);
     if (item.chapter) bump(picksChapter, item.chapter.id);
+    if (item.chapter && item.scenery) bump(sceneryChapter, item.chapter.id);
   };
   const unchoose = (item: PickItem, reasons: Reason[]): void => {
     chosen.delete(item.id);
@@ -118,6 +130,7 @@ export function pickPhotos(items: readonly PickItem[], opts: PickOptions): PickR
     bump(picksHour, hourOf(item.takenAt), -1);
     if (item.place) bump(picksPlace, item.place, -1);
     if (item.chapter) bump(picksChapter, item.chapter.id, -1);
+    if (item.chapter && item.scenery) bump(sceneryChapter, item.chapter.id, -1);
   };
 
   for (const id of forcedIn) {
@@ -170,6 +183,12 @@ export function pickPhotos(items: readonly PickItem[], opts: PickOptions): PickR
     p += 0.06 * (picksHour.get(hourOf(it.takenAt)) ?? 0);
     if (it.chapter) p += loadPenalty(picksChapter.get(it.chapter.id) ?? 0, chapterQuota(it.chapter.id));
     else if (it.place && !hasChapters) p += 0.02 * (picksPlace.get(it.place) ?? 0);
+    // R1: a hiking trip should not become a landscape book.
+    if (opts.sceneryQuota !== undefined && it.scenery && it.chapter?.kind === 'trip') {
+      const picks = picksChapter.get(it.chapter.id) ?? 0;
+      const share = ((sceneryChapter.get(it.chapter.id) ?? 0) + 1) / (picks + 1);
+      if (share > opts.sceneryQuota) p += 0.5;
+    }
     // M8: each already chosen photo of the same scene (both hashes close) costs 0.3 of the penalty.
     if (simPenalty > 0 && it.phash && it.dhash) {
       for (const c of chosen.values()) if (sameScene(it, c, scenePhash, sceneDhash)) p += 0.3 * simPenalty;

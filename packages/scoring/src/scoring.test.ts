@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { clusterNearDuplicates } from './cluster.js';
 import { analyzeImage, boxDownsample, colorfulness, laplacianVariance, lumaStats, thirdsEnergy, toGray, type RawImage } from './metrics.js';
 import { hamming, phashFrom32 } from './phash.js';
-import { dayOf, pickPhotos, type PickItem } from './pick.js';
+import { SCENERY_QUOTA, dayOf, pickPhotos, type PickItem } from './pick.js';
 import { aestheticScore, compositeScore, exposureScore, isBlurry, peopleScore, sharpnessScore } from './score.js';
 import { buildSelection, type SelectionInput } from './select.js';
 
@@ -416,5 +416,36 @@ describe('buildSelection', () => {
     const r = buildSelection(inputs, { rules: { ...rules, collapseNearDuplicates: false, skipBlurry: false }, targetPhotos: 50 });
     expect(r.summary.picked).toBe(15);
     expect(r.summary.clusters).toBe(0);
+  });
+});
+
+describe('year in review (R1)', () => {
+  it('scores a secondary person between featured and other named people', () => {
+    const featuredPersonIds = new Set(['key']);
+    const secondaryPersonIds = new Set(['sec']);
+    const score = (id: string) => peopleScore({ people: [{ id, name: id }], featuredPersonIds, secondaryPersonIds });
+    expect(score('key')).toBeCloseTo(0.9);
+    expect(score('sec')).toBeCloseTo(0.82);
+    expect(score('other')).toBeCloseTo(0.75);
+    // A key person in the shot wins over a secondary one.
+    expect(peopleScore({ people: [{ id: 'sec', name: 'S' }, { id: 'key', name: 'K' }], featuredPersonIds, secondaryPersonIds })).toBeCloseTo(0.9);
+  });
+
+  it('caps person-less photos at about 35% of a trip chapter', () => {
+    const at = (i: number) => new Date(Date.UTC(2026, 4, 12, 0, i * 61)).toISOString();
+    const trip = { id: 'trip_x', title: 'Voyage à Lisbonne', kind: 'trip' as const };
+    const items: PickItem[] = [
+      ...Array.from({ length: 20 }, (_, i) => ({ id: `s${i}`, score: 0.9, takenAt: at(i), isFavorite: false, personIds: [], eligible: true, scenery: true, chapter: trip })),
+      ...Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, score: 0.75, takenAt: at(20 + i), isFavorite: false, personIds: ['key'], eligible: true, chapter: trip })),
+    ];
+    const opts = { target: 10, variety: 0.8, spreadAcrossDays: false, includeFavoritesAlways: false, featuredPersonIds: [], minPerChapter: 0 };
+    const scenery = (r: ReturnType<typeof pickPhotos>) => [...r.decisions.entries()].filter(([id, d]) => d.picked && id.startsWith('s')).length;
+    expect(scenery(pickPhotos(items, opts))).toBeGreaterThanOrEqual(8);
+    const capped = scenery(pickPhotos(items, { ...opts, sceneryQuota: SCENERY_QUOTA }));
+    expect(capped).toBeGreaterThan(0);
+    expect(capped).toBeLessThanOrEqual(4);
+    // Home chapters have no quota.
+    const home = items.map((it) => ({ ...it, chapter: { ...trip, kind: 'home' as const } }));
+    expect(scenery(pickPhotos(home, { ...opts, sceneryQuota: SCENERY_QUOTA }))).toBeGreaterThanOrEqual(8);
   });
 });

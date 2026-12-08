@@ -1,4 +1,4 @@
-import { FORMAT_PRESETS, formatDateRangeIn, formatDateTimeIn, formatMoneyIn, formatNumberIn, resolveTheme } from '@bookbinder/shared';
+import { FORMAT_PRESETS, bcp47, formatDateRangeIn, formatDateTimeIn, formatMoneyIn, formatNumberIn, resolveTheme } from '@bookbinder/shared';
 import type { Book, BookStatus, LuluBinding, Locale, OrderStatus, Theme, ThemeOverrides } from '@bookbinder/shared';
 
 /** UI locale passed in by callers (M8); defaults to English so existing call sites stay stable. */
@@ -126,7 +126,7 @@ function parseDate(s: string | null | undefined): Date | undefined {
 export function formatDate(s: string | null | undefined, locale: Locale = 'en'): string {
   const d = parseDate(s);
   if (!d) return '—';
-  return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(d);
+  return new Intl.DateTimeFormat(locale === 'en' ? undefined : bcp47(locale), { year: 'numeric', month: 'short', day: 'numeric' }).format(d);
 }
 
 export function formatDateTime(s: string | null | undefined, locale: Locale = 'en'): string {

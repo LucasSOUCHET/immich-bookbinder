@@ -1,10 +1,20 @@
-import type { BBox, BookAsset, SelectionRules, SelectionSource } from '@bookbinder/shared';
+import type { BBox, BookAsset, BookRetrospective, Locale, SelectionRules, SelectionSource } from '@bookbinder/shared';
 import type { ImmichAsset, ImmichClient, ImmichMetadataSearch } from './client.js';
+import { gatherRetrospective } from './retrospective.js';
 
 export interface GatherResult {
   /** Chronological, de-duplicated, images only. */
   assets: BookAsset[];
   warnings: string[];
+  /** R1: refreshed trips and home of a year-in-review book; persist it with the book. */
+  retrospective?: BookRetrospective | undefined;
+}
+
+export interface GatherContext {
+  /** R1: the book's persisted state, so trip edits survive a re-gather. */
+  retrospective?: BookRetrospective | undefined;
+  /** Locale of the printed book: generated trip titles. */
+  locale?: Locale | undefined;
 }
 
 /** EXIF orientations 5–8 rotate the image by 90°, swapping the displayed width and height. */
@@ -157,14 +167,25 @@ async function fromSource(
         warnings.push(`The search for ${source.name} ("${source.query}") stopped at its limit of ${source.limit} photos; raise the limit to consider more.`);
       return [...byId.values()];
     }
+    case 'retrospective':
+      // Needs the book's state; gatherAssets handles it.
+      return [];
   }
 }
 
 /** Collects the photos a book's rules describe. Union of sources, chronological order. */
-export async function gatherAssets(client: ImmichClient, rules: SelectionRules): Promise<GatherResult> {
+export async function gatherAssets(client: ImmichClient, rules: SelectionRules, ctx: GatherContext = {}): Promise<GatherResult> {
   const warnings: string[] = [];
   const byId = new Map<string, BookAsset>();
+  let retrospective: BookRetrospective | undefined;
   for (const source of rules.sources) {
+    if (source.kind === 'retrospective') {
+      const r = await gatherRetrospective(client, source, BASE_SEARCH, toBookAsset, retrospective ?? ctx.retrospective, ctx.locale ?? 'en');
+      warnings.push(...r.warnings);
+      retrospective = r.retrospective;
+      for (const a of r.assets) if (!byId.has(a.id)) byId.set(a.id, a);
+      continue;
+    }
     for (const raw of await fromSource(client, source, warnings)) {
       const asset = toBookAsset(raw);
       if (asset && !byId.has(asset.id)) byId.set(asset.id, asset);
@@ -177,5 +198,5 @@ export async function gatherAssets(client: ImmichClient, rules: SelectionRules):
     return (a.fileName ?? a.id).localeCompare(b.fileName ?? b.id);
   });
   if (assets.length === 0) warnings.push('No photos were found for these sources.');
-  return { assets, warnings };
+  return { assets, warnings, ...(retrospective ? { retrospective } : {}) };
 }

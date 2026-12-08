@@ -1,12 +1,14 @@
 import { z } from 'zod';
+import type { BookRetrospective } from './book.js';
 import { UNDATED_LABELS, dayChapterTitleIn, formatDateRangeIn, type Locale } from './locale.js';
+import { EMPTY_RETROSPECTIVE, planRetrospective } from './retrospective.js';
 
 /*
  * Chapter planning (M3). Pure and deterministic so the selection engine (per-chapter budgets), the
  * paginator (chapter openers) and the review page all agree on the same chapters for a book.
  */
 
-export const ChapterMode = z.enum(['auto', 'places', 'days', 'none']);
+export const ChapterMode = z.enum(['auto', 'places', 'days', 'none', 'retrospective']);
 export type ChapterMode = z.infer<typeof ChapterMode>;
 
 /** What the planner needs to know about a photo (a subset of BookAsset). */
@@ -33,6 +35,22 @@ export interface ChapterPlan {
   endsAt?: string;
   /** Chronological. */
   photoIds: string[];
+  /** R1 (`retrospective` mode): a trip or a run of home time. */
+  kind?: 'trip' | 'home';
+  /** R1: the persisted trip a trip chapter stands for. */
+  tripId?: string;
+  /** R1: 'user' when the title is the user's edit. */
+  titleSource?: 'auto' | 'user';
+  /** R1: trips folded into this chapter (too few photos, or over the chapter cap). */
+  folded?: FoldedTrip[];
+}
+
+/** R1: a trip that lost its chapter and now reads as home time. */
+export interface FoldedTrip {
+  tripId: string;
+  title: string;
+  /** 'small': fewer photos than a chapter needs; 'cap': over the book's chapter cap. */
+  reason: 'small' | 'cap';
 }
 
 export interface ChapterOptions {
@@ -43,6 +61,8 @@ export interface ChapterOptions {
   minShare?: number | undefined;
   /** Locale of the printed book (M8): day-chapter titles and the undated label. Default 'en'. */
   locale?: Locale | undefined;
+  /** R1: trips, home and title edits for `retrospective` mode; seasons only when absent. */
+  retrospective?: BookRetrospective | undefined;
 }
 
 /** Most chapters a book of `targetPages` gets: one per 8 pages, between 1 and 12. */
@@ -295,12 +315,14 @@ function mode<T extends string>(values: Iterable<T | undefined>): T | undefined 
  *   from start to end gets no chapters.
  * - `days`: runs of calendar days, merged the same way; titles read "Day 3" / "Days 3–4".
  * - `none`: no chapters.
+ * - `retrospective` (R1): trips and seasons of home time, see `planRetrospective`.
  *
  * Returns [] whenever a single chapter would result; the title page then carries the book.
  */
 export function planChapters(photos: readonly ChapterPhoto[], opts: ChapterOptions): ChapterPlan[] {
   if (opts.mode === 'none' || photos.length < MIN_PHOTOS_FOR_CHAPTERS) return [];
   const sorted = chronological(photos);
+  if (opts.mode === 'retrospective') return planRetrospective(sorted, opts.retrospective ?? EMPTY_RETROSPECTIVE, opts);
   const n = sorted.length;
   const minRun = Math.max(3, Math.ceil((opts.minShare ?? 0.03) * n));
   const maxRuns = maxChaptersFor(opts.targetPages);
