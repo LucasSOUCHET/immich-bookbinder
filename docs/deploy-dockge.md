@@ -54,7 +54,7 @@ Copy the SQLite file with the container stopped, or use `sqlite3 data/bookbinder
 
 ## 5. Updating
 
-Images are published to `ghcr.io/kcb064/immich-bookbinder`. `latest` follows `main`; version tags (`1.2.3`, `1.2`, `1`) follow releases.
+Images are published to `ghcr.io/lucassouchet/immich-bookbinder`. `latest` follows `main`; version tags (`1.2.3`, `1.2`, `1`) follow releases.
 
 - Dockge: open the stack -> **Update** (pulls and recreates). Database migrations run at startup.
 - Compose: `docker compose pull && docker compose up -d`.

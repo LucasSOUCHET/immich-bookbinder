@@ -151,6 +151,9 @@ a.immich-card:hover {
   gap: 8px;
   justify-content: flex-start;
 }
+.signout {
+  text-decoration: none;
+}
 .signout:hover {
   color: var(--text);
   background: var(--surface-2);

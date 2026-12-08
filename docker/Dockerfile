@@ -67,9 +67,9 @@ ARG PLAYWRIGHT_VERSION
 
 LABEL org.opencontainers.image.title="immich-bookbinder" \
       org.opencontainers.image.description="Self-hosted photo books from your Immich library: auto-select, lay out, print-ready PDF, order via Lulu." \
-      org.opencontainers.image.source="https://github.com/kcb064/immich-bookbinder" \
+      org.opencontainers.image.source="https://github.com/LucasSOUCHET/immich-bookbinder" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.url="https://github.com/kcb064/immich-bookbinder"
+      org.opencontainers.image.url="https://github.com/LucasSOUCHET/immich-bookbinder"
 
 # Browsers go to a fixed system path instead of ~/.cache so they survive the
 # switch to the non-root user below and are found by playwright at runtime.

@@ -6,6 +6,7 @@ import { Chip, Dot, Skeleton } from './ui.tsx';
 import { useImmichStatus, useLogout, useMe, useSettings } from '../lib/queries.ts';
 import { compactUrl, formatNumber } from '../lib/format.ts';
 import { errorMessage } from '../lib/api.ts';
+import { SOURCE_URL } from '../lib/links.ts';
 
 interface NavItem {
   to: string;
@@ -139,6 +140,10 @@ function Sidebar() {
       <div className="side__spacer" />
       <div className="side__foot">
         <ImmichCard />
+        <a className="signout" href={SOURCE_URL} target="_blank" rel="noreferrer" title="Source code (AGPL-3.0)">
+          <Icon name="external" size={16} />
+          <span>Source code</span>
+        </a>
         {canLogout ? (
           <button
             type="button"

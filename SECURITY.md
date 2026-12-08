@@ -2,9 +2,9 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for security problems. Use GitHub's private reporting: **Security -> Report a vulnerability** on https://github.com/kcb064/immich-bookbinder, which creates a private advisory visible only to the maintainer. If that is unavailable, open an issue that says only "security, please contact me" and the maintainer will reach out.
+Please do not open a public issue for security problems. Use GitHub's private reporting: **Security -> Report a vulnerability** on https://github.com/LucasSOUCHET/immich-bookbinder, which creates a private advisory visible only to the maintainer. If that is unavailable, open an issue that says only "security, please contact me" and the maintainer will reach out.
 
-Include the version or image digest, steps to reproduce, and what an attacker gains. You should get an acknowledgement within a week. Fixes ship as a new image on `ghcr.io/kcb064/immich-bookbinder`, and the advisory is published once the fix is out.
+Include the version or image digest, steps to reproduce, and what an attacker gains. You should get an acknowledgement within a week. Fixes ship as a new image on `ghcr.io/lucassouchet/immich-bookbinder`, and the advisory is published once the fix is out.
 
 ## Scope
 

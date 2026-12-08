@@ -25,10 +25,11 @@ import {
 } from '../lib/queries.ts';
 import { errorMessage } from '../lib/api.ts';
 import { compactUrl, formatNumber } from '../lib/format.ts';
+import { docUrl } from '../lib/links.ts';
 
-const IMMICH_SETUP_DOC = 'https://github.com/kcb064/immich-bookbinder/blob/main/docs/immich-setup.md';
-const LULU_SETUP_DOC = 'https://github.com/kcb064/immich-bookbinder/blob/main/docs/lulu-setup.md';
-const DEPLOY_DOC = 'https://github.com/kcb064/immich-bookbinder/blob/main/docs/deploy-dockge.md';
+const IMMICH_SETUP_DOC = docUrl('immich-setup.md');
+const LULU_SETUP_DOC = docUrl('lulu-setup.md');
+const DEPLOY_DOC = docUrl('deploy-dockge.md');
 
 function normalizeUrl(raw: string): string {
   let u = raw.trim().replace(/\/+$/, '');

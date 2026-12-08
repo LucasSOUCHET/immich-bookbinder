@@ -17,7 +17,7 @@
 
 services:
   bookbinder:
-    image: ghcr.io/kcb064/immich-bookbinder:latest
+    image: ghcr.io/lucassouchet/immich-bookbinder:latest
     container_name: immich-bookbinder
     restart: unless-stopped
     # tini as PID 1 so Chromium child processes left by an aborted render are

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Self-hosted photo books from your Immich library: auto-select, lay out, print-ready PDF, order.",
   "license": "AGPL-3.0-only",
-  "repository": "github:kcb064/immich-bookbinder",
+  "repository": "github:LucasSOUCHET/immich-bookbinder",
   "type": "module",
   "engines": {
     "node": ">=22",

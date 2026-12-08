@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { useParams } from 'react-router';
 import { ViewerBook } from '@bookbinder/shared';
 import { Icon } from '../components/Icon.tsx';
+import { SOURCE_URL } from '../lib/links.ts';
 
 /** What the viewer shows in one step: the front cover, or an opening of one or two pages. */
 type View = { kind: 'cover' } | { kind: 'pages'; left: number | undefined; right: number | undefined };
@@ -298,6 +299,10 @@ function Reader({ token, book, onImageError }: { token: string; book: ViewerBook
               <span className="viewer__btn-label">PDF</span>
             </a>
           ) : null}
+          <a className="viewer__btn" href={SOURCE_URL} target="_blank" rel="noreferrer" title="Source code of this viewer (AGPL-3.0)">
+            <Icon name="external" size={16} />
+            <span className="viewer__btn-label">Source</span>
+          </a>
         </div>
       </header>
 
