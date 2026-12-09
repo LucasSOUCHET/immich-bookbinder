@@ -101,6 +101,23 @@ export function requiresAuth(path: string): boolean {
 }
 
 /**
+ * The paths to check for one request: the matched route pattern, and the raw path once decoded.
+ * The router decodes the URL before matching, so `/%61pi/books` reaches `/api/books`: checking only
+ * the raw string let such a request skip the login. Auth applies if either path needs it.
+ */
+export function requestPaths(request: FastifyRequest): string[] {
+  const raw = request.url.split('?')[0] ?? request.url;
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // Malformed escapes never match a route; keep the raw string.
+  }
+  const routed = request.routeOptions.url;
+  return routed ? [routed, decoded] : [decoded];
+}
+
+/**
  * Attaches `request.auth` to every request and rejects unauthenticated calls to
  * /api/* except /api/health and /api/auth/*. Non-API paths (/s/*, /public/*, the SPA) are left alone.
  * Must run after @fastify/cookie is registered.
@@ -110,8 +127,7 @@ export function registerAuth(app: FastifyInstance): void {
   app.decorateRequest('auth', null as unknown as AuthState);
   app.addHook('onRequest', async (request, reply) => {
     request.auth = resolveAuth(app, request);
-    const path = request.url.split('?')[0] ?? request.url;
-    if (requiresAuth(path) && !request.auth.authenticated) {
+    if (!request.auth.authenticated && requestPaths(request).some(requiresAuth)) {
       return reply.code(401).send({ statusCode: 401, error: 'Unauthorized', message: 'Login required' });
     }
   });

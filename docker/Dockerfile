@@ -93,7 +93,8 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # Chromium headless shell is the build page.pdf() uses; it is far smaller than
 # full Chromium and than the 1.9 GB official mcr.microsoft.com/playwright image.
 # `--with-deps` runs apt-get update/install for the shared libraries and fonts
-# Chromium needs on Debian bookworm, which is why this runs as root. The npx
+# Chromium needs on Debian bookworm, which is why this runs as root. The base
+# image lags Debian security updates, so upgrade the system packages here too. The npx
 # cache and apt lists are removed in the same layer to keep it small.
 #
 # --with-deps also installs xvfb, which pulls Mesa, LLVM and z3 (~170 MB); the
@@ -101,6 +102,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # dependencies. Playwright's ffmpeg is only for video recording. npm, npx,
 # corepack and yarn are only needed for this step: the server runs on bare node.
 RUN npx --yes playwright@${PLAYWRIGHT_VERSION} install --with-deps chromium-headless-shell \
+    && apt-get upgrade -y \
     && apt-get purge -y --auto-remove xvfb \
     && rm -rf /ms-playwright/ffmpeg-* \
     && apt-get clean \

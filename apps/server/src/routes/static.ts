@@ -18,7 +18,13 @@ export const staticRoutes: FastifyPluginAsync<{ root: string }> = async (app, op
   });
 
   app.setNotFoundHandler(async (request, reply) => {
-    const path = request.url.split('?')[0] ?? request.url;
+    const raw = request.url.split('?')[0] ?? request.url;
+    let path = raw;
+    try {
+      path = decodeURIComponent(raw);
+    } catch {
+      // keep the raw path
+    }
     const isApi = path === '/api' || path.startsWith('/api/');
     const isPublic = path.startsWith('/s/') || path === '/s' || path.startsWith('/public/') || path === '/public';
     if (request.method === 'GET' && !isApi && !isPublic) {

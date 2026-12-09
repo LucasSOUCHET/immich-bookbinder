@@ -72,6 +72,20 @@ describe('auth flow', () => {
     });
   });
 
+  it('protects /api/* when the path is percent-encoded', async () => {
+    for (const url of ['/%61pi/books', '/%61%70%69/settings', '/api/%62ooks', '/%2561pi/books']) {
+      const get = await t.app.inject({ method: 'GET', url });
+      expect(get.statusCode, url).not.toBe(200);
+      expect(get.body, url).not.toContain('"immich"');
+    }
+    for (const url of ['/%61pi/books', '/api/%62ooks']) {
+      const get = await t.app.inject({ method: 'GET', url });
+      expect(get.statusCode, url).toBe(401);
+    }
+    const post = await t.app.inject({ method: 'POST', url: '/%61pi/books', payload: { title: 'x' } });
+    expect(post.statusCode).toBe(401);
+  });
+
   it('rejects a forged cookie', async () => {
     const res = await t.app.inject({
       method: 'GET',
