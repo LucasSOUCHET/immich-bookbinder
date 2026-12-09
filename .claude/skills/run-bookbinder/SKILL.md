@@ -31,6 +31,8 @@ Host Chromium does not work here: the `playwright` package wants a different hea
 
 Write another flow by copying `drive.cjs`: `require(process.env.PW).chromium`, log in with `page.request.post(BASE + '/api/auth/login', …)` (the cookie lands in the context), save screenshots to `OUT`, screenshot `fail.png` in the catch. Then `run.sh drive path/to/flow.cjs`. **Look at the screenshots.**
 
+README screenshots: `run.sh drive .claude/skills/run-bookbinder/screenshots.cjs` on a fresh data dir (`rm -rf $WORK/data` before `start`), then copy `new-book`, `review`, `book` and `editor` PNGs to `docs/screenshots/`.
+
 ## Gotchas
 
 - SPA routes: the wizard is `/new` (`/books/new` renders "Book not found"); review is `/books/<id>/review`, editor `/books/<id>`.

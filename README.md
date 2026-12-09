@@ -5,6 +5,16 @@
 
 > **Status: usable (M7 done, M8 in progress: German localization, smarter similarity, template customization).** You can connect Immich; start a book from an album, a detected trip (dates plus places), chosen people, a saved pet or a smart search; have every photo scored and de-duplicated; review why each one is in or out (and overrule it), with chapters by place and a per-person filter; get a chronological automatic layout with chapter opener spreads, face-aware crops and a wrap-around cover; tweak it in the editor (swap, remove, reorder, captions, chapter titles, templates) or design any page and the cover by hand (drag, resize and rotate photos, adjust each photo's crop by moving and zooming the picture inside its box, add text boxes, snap to trim, safety and other slots, nudge with the keyboard, undo/redo) while the automatic layout keeps its hands off those pages; check print readiness (page count, resolution, safety, cover, spine); download proof, 300 ppi print and cover PDFs (the cover sized by Lulu's own dimensions when connected); share the book through a public link (optional expiry, password and PDF download) that shows it as spreads without exposing Immich; and order hardcover copies from Lulu (several books in one parcel if you like): the app publishes the PDFs for Lulu to fetch, runs Lulu's file validation, quotes the live price with shipping options, creates the print job (sandbox or production) and follows it to shipped with tracking links, by polling or through Lulu's webhook, while payment stays on lulu.com. Every book ends on a colophon page with a QR code to its share link; chapter openers can carry an offline map of the chapter's photos; three themes with per-book paper, ink/caption/accent colours, caption and frame tweaks, an adjustable page count and a spine background (photo, solid or semi-transparent) on the cover; German or English for the UI and, independently, for the printed book (chapter titles, date ranges, captions, colophon); ntfy, Gotify or webhook notifications when renders finish, orders move or a selection fails; and, if you bring an Anthropic API key, Claude writes captions, chapter titles and a foreword and picks the best frame of each burst from thumbnails only (see [docs/ai.md](docs/ai.md)).
 
+## Screenshots
+
+Taken against the bundled fake Immich server: the photos are generated test images and the people are made up.
+
+| New book | Review picks |
+|---|---|
+| ![New book wizard, year in review with key people](docs/screenshots/new-book.png) | ![Review page: chapters, scores and the reason each photo is in or out](docs/screenshots/review.png) |
+| **Book** | **Editor** |
+| ![Book page: spreads, print readiness and the cover](docs/screenshots/book.png) | ![Page editor: spread, page thumbnails and unplaced photos](docs/screenshots/editor.png) |
+
 ## What it does
 
 - **Sources.** Start a book from an album; from a trip (the wizard scans your geotagged timeline for runs of days away from home and suggests them, or you set the dates and places yourself); from people (every photo showing any of the chosen named faces); from a pet (a smart search plus example photos saved under People & pets); or from a free-text CLIP smart search.
