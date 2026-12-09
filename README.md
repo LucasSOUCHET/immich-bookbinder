@@ -28,6 +28,29 @@ Requirements: Docker with Compose, an Immich server (3.x; the client is generate
 
 Full instructions, Cloudflare Tunnel and Access notes, backups and updates: [docs/deploy-dockge.md](docs/deploy-dockge.md).
 
+## Hardening (optional)
+
+The image already runs as an unprivileged user (uid 1000). If you want to go further, these settings lock the container down without breaking renders. Add them to the `bookbinder` service in your compose file:
+
+```yaml
+    read_only: true                 # nothing outside /data and the tmpfs mounts below can be written
+    tmpfs:
+      - /tmp:size=512m,mode=1777                      # Chromium profiles and render scratch
+      - /home/bookbinder:size=64m,uid=1000,gid=1000   # Chromium and fontconfig caches under $HOME
+    cap_drop: [ALL]                 # the app needs no Linux capabilities
+    security_opt: [no-new-privileges:true]
+    # Instead of `ipc: host`, give Chromium its own shared memory so the container
+    # does not share the host's IPC namespace:
+    shm_size: 1gb
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          pids: 512                 # bounds a runaway Chromium
+```
+
+Remove `ipc: host` and `mem_limit` when you use this block (`shm_size` and `deploy.resources.limits.memory` replace them). If a render fails after this change, check the container log for `EROFS` or `ENOSPC`: a path that needs to be writable, or a tmpfs that is too small.
+
 ## Roadmap
 
 | Milestone                | Scope                                                                                                                                                                                                                                                                                                                                                                                      | Status |
