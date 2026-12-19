@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const forbidden = (permission: string) => json({ message: `Not found or no ${permission} permission`, statusCode: 403 }, 403);
 
-/** Minimal fake Immich 3.4.2 on top of fetch; `overrides` win over the defaults. */
+/** Minimal fake Immich 4.0.0 on top of fetch; `overrides` win over the defaults. */
 function fakeImmich(overrides: Handler = () => undefined) {
   const calls: { method: string; path: string; apiKey: string | null }[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -21,9 +21,9 @@ function fakeImmich(overrides: Handler = () => undefined) {
     if (custom) return custom;
     switch (path) {
       case '/server/version':
-        return json({ major: 3, minor: 4, patch: 2, prerelease: null });
+        return json({ major: 4, minor: 0, patch: 0, prerelease: null });
       case '/server/about':
-        return json({ version: 'v3.4.2', versionUrl: 'https://example.com', licensed: false });
+        return json({ version: 'v4.0.0', versionUrl: 'https://example.com', licensed: false });
       case '/users/me':
         return json({ id: 'u1', name: 'Kevin', email: 'kevin@example.com' });
       case '/assets/statistics':
@@ -33,7 +33,8 @@ function fakeImmich(overrides: Handler = () => undefined) {
       case '/albums':
         return json([{ id: 'a1', albumName: 'Trip' }, { id: 'a2', albumName: 'Kids' }]);
       case '/search/metadata':
-        return json({ albums: { total: 0, count: 0, items: [], facets: [] }, assets: { total: 1, count: 1, items: [{ id: 'asset-1' }], facets: [], nextCursor: null, nextPage: null } });
+        // Immich 4 dropped `albums` and `facets` from search responses.
+        return json({ assets: { total: 1, count: 1, items: [{ id: 'asset-1' }], nextCursor: null, nextPage: null } });
       case '/assets/asset-1/thumbnail':
         return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
       case '/assets/asset-1/original':
@@ -67,7 +68,7 @@ describe('testImmichConnection', () => {
     const status = await testImmichConnection({ url: 'http://immich_server:2283/', apiKey: 'test-api-key-1234' });
 
     expect(status.connected).toBe(true);
-    expect(status.serverVersion).toBe('3.4.2');
+    expect(status.serverVersion).toBe('4.0.0');
     expect(status.supportedVersion).toBe(SUPPORTED_IMMICH_VERSION);
     expect(status.user).toEqual({ id: 'u1', name: 'Kevin', email: 'kevin@example.com' });
     expect(status.photos).toBe(1234);
@@ -96,13 +97,23 @@ describe('testImmichConnection', () => {
 
   it('adds a non-fatal version mismatch warning', async () => {
     const { fetchMock } = fakeImmich((url) =>
-      url.pathname.endsWith('/server/version') ? json({ major: 3, minor: 3, patch: 5, prerelease: null }) : undefined,
+      url.pathname.endsWith('/server/version') ? json({ major: 3, minor: 4, patch: 3, prerelease: null }) : undefined,
     );
     vi.stubGlobal('fetch', fetchMock);
     const status = await testImmichConnection({ url: 'http://immich_server:2283', apiKey: 'test-api-key-1234' });
     expect(status.connected).toBe(true);
-    expect(status.serverVersion).toBe('3.3.5');
-    expect(status.error).toMatch(/3\.3\.5 differs from .*3\.4\.2/);
+    expect(status.serverVersion).toBe('3.4.3');
+    expect(status.error).toMatch(/3\.4\.3 differs from .*4\.0\.0/);
+  });
+
+  it('accepts a null user name (nullable since Immich 4)', async () => {
+    const { fetchMock } = fakeImmich((url) =>
+      url.pathname.endsWith('/users/me') ? json({ id: 'u1', name: null, email: '[EMAIL_REDACTED]' }) : undefined,
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const status = await testImmichConnection({ url: 'http://immich_server:2283', apiKey: 'test-api-key-1234' });
+    expect(status.connected).toBe(true);
+    expect(status.user).toEqual({ id: 'u1', name: '', email: '[EMAIL_REDACTED]' });
   });
 
   it('reports a rejected API key without probing further', async () => {
@@ -110,7 +121,7 @@ describe('testImmichConnection', () => {
     vi.stubGlobal('fetch', fetchMock);
     const status = await testImmichConnection({ url: 'http://immich_server:2283', apiKey: 'wrong-key-123456' });
     expect(status.connected).toBe(false);
-    expect(status.serverVersion).toBe('3.4.2');
+    expect(status.serverVersion).toBe('4.0.0');
     expect(status.error).toMatch(/rejected the API key/);
     expect(status.permissions).toEqual([]);
     expect(calls.map((c) => c.path)).toEqual(['/server/version', '/users/me']);
@@ -163,7 +174,7 @@ describe('Immich routes', () => {
         payload: { url: 'http://immich_server:2283', apiKey: 'body-key-0123456789' },
       });
       expect(withBody.statusCode).toBe(200);
-      expect(withBody.json()).toMatchObject({ connected: true, serverVersion: '3.4.2' });
+      expect(withBody.json()).toMatchObject({ connected: true, serverVersion: '4.0.0' });
       expect(withBody.body).not.toContain('body-key');
       expect(calls.at(-1)?.apiKey).toBe('body-key-0123456789');
 

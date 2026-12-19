@@ -431,8 +431,8 @@ export async function startFakeImmich(opts: FakeImmichOptions = {}): Promise<Fak
     };
   };
 
-  app.get('/api/server/version', async () => ({ major: 3, minor: 4, patch: 2, prerelease: null }));
-  app.get('/api/server/about', async () => ({ version: 'v3.4.2', versionUrl: 'https://example.com', licensed: false }));
+  app.get('/api/server/version', async () => ({ major: 4, minor: 0, patch: 0, prerelease: null }));
+  app.get('/api/server/about', async () => ({ version: 'v4.0.0', versionUrl: 'https://example.com', licensed: false }));
   app.get('/api/users/me', async () => ({ id: 'user-1', name: 'Kevin', email: 'kevin@example.com' }));
   app.get('/api/assets/statistics', async () => ({ images: assets.length, videos: 0, total: assets.length }));
   app.get('/api/albums', async () => albums.map(albumDto));

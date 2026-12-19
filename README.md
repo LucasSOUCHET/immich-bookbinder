@@ -27,7 +27,7 @@ Taken against the bundled fake Immich server: the photos are generated test imag
 
 ## Quick start (Dockge)
 
-Requirements: Docker with Compose, an Immich server (3.x; the client is generated against 3.4.2), and a way to reach the app from a browser. Ordering from Lulu additionally needs the app reachable from the internet over HTTPS (for example through a Cloudflare Tunnel) so Lulu can download the PDFs.
+Requirements: Docker with Compose, an Immich server (4.x, 3.x still works; the client is generated against 4.0.0), and a way to reach the app from a browser. Ordering from Lulu additionally needs the app reachable from the internet over HTTPS (for example through a Cloudflare Tunnel) so Lulu can download the PDFs.
 
 1. In Dockge, create a new stack called `immich-bookbinder` and paste [`docker/compose.yaml`](docker/compose.yaml).
 2. In the stack's `.env` panel, paste [`docker/.env.example`](docker/.env.example). Set `SECRET_KEY` (`openssl rand -hex 32`), `ADMIN_PASSWORD`, `PUBLIC_URL` and `TZ`.
